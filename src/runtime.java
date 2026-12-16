@@ -1,4 +1,4 @@
-package cat.soggy.chuzzle2;
+package com.cv.Chuzzle2;
 
 import android.content.Context;
 import android.content.Intent;

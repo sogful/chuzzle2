@@ -46,7 +46,7 @@
     content: ""; position: absolute;
     left: 0; right: 0;
     top: calc(var(--u) * -0.44); bottom: calc(var(--u) * -0.44);
-    background-image: url("stars.webp");
+    background-image: url("../images/stars.webp");
     background-repeat: repeat;
     background-size: calc(var(--u) * 0.44) calc(var(--u) * 0.44);
     animation: skydrift 90s linear infinite;

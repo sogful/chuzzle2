@@ -2,14 +2,15 @@ import os
 from pathlib import Path
 import subprocess
 import zipfile
-from tools import runtime
+import shutil
+import sys
 
 root = Path(__file__).resolve().parent
 os.chdir(root)
-sdk = Path(os.environ["LOCALAPPDATA"]) / "Android/Sdk"
+sdk = Path(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or Path(os.environ["LOCALAPPDATA"]) / "Android/Sdk")
 tools = sdk / "build-tools/36.1.0"
 jar = sdk / "platforms/android-36/android.jar"
-out = Path(".claude/build")
+out = Path("build")
 classes = out / "classes"
 classes.mkdir(parents=True, exist_ok=True)
 jdk = Path(subprocess.check_output(["where.exe", "javac"], text=True).splitlines()[0]).parent
@@ -21,19 +22,27 @@ os.environ["PATH"] = str(jdk) + os.pathsep + os.environ["PATH"]
 def run(*args):
     subprocess.run(list(map(str, args)), check=True)
 
+if not jar.exists() or not (tools / "d8.bat").exists():
+    sys.exit("install platforms;android-36 and build-tools;36.1.0 in the Android SDK or set ANDROID_HOME")
+sys.path.insert(0, str(out / "python"))
+try:
+    import zstandard
+except ImportError:
+    run(sys.executable, "-m", "pip", "install", "--target", out / "python", "zstandard==0.23.0")
+from tools import runtime
+
 run("javac", "-source", "8", "-target", "8", "-classpath", jar, "-d", classes, *Path("src").rglob("*.java"))
 run(tools / "d8.bat", "--lib", jar, "--min-api", 26, "--output", out, *classes.rglob("*.class"))
 base = out / "base.apk"
 if not base.exists() or any(p.stat().st_mtime > base.stat().st_mtime for p in
-                            [Path("AndroidManifest.xml"), Path("tools/runtime.py"), Path("icon.png")]):
+                            [Path("AndroidManifest.xml"), Path("tools/runtime.py"), Path("importer/assets/images/icon.png")]):
     runtime.package(base)
-import shutil
 shutil.copyfile(base, out / "combined.apk")
 with zipfile.ZipFile(out / "combined.apk", "a", compression=zipfile.ZIP_DEFLATED) as package:
     package.write(out / "classes.dex", "classes2.dex")
-    for asset in Path("assets").rglob("*"):
+    for asset in Path("importer").rglob("*"):
         if asset.is_file():
-            package.write(asset, asset.as_posix())
+            package.write(asset, "assets/" + asset.as_posix())
 run(tools / "zipalign.exe", "-f", "4", out / "combined.apk", out / "aligned.apk")
 key = out / "debug.jks"
 if not key.exists():

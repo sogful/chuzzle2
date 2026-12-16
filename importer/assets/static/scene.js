@@ -20,7 +20,7 @@ function buildrings() {
         for (let i = 0; i < spec.n; i++) {
             const angle = (i / spec.n) * Math.PI * 2;
             const star = document.createElement("img");
-            star.src = "star.png";
+            star.src = "assets/images/star.png";
             star.alt = "";
             star.style.left = "calc(var(--u) * " + (Math.sin(angle) * spec.r).toFixed(4) + ")";
             star.style.top = "calc(var(--u) * " + (-Math.cos(angle) * spec.r).toFixed(4) + ")";

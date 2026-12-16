@@ -1,11 +1,11 @@
 @font-face {
-    font-family: "chuzzle script"; src: url("chuzzlescript.woff2");
+    font-family: "chuzzle script"; src: url("assets/fonts/chuzzlescript.woff2");
 }
 @font-face {
-    font-family: "harlow solid"; src: url("harlowsolidlet.woff2");
+    font-family: "harlow solid"; src: url("assets/fonts/harlowsolidlet.woff2");
 }
 @font-face {
-    font-family: "nimbus sans becker"; src: url("nimbussansbeckerpblack.woff2");
+    font-family: "nimbus sans becker"; src: url("assets/fonts/nimbussansbeckerpblack.woff2");
 }
 
 body {

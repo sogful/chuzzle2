@@ -38,8 +38,8 @@ def generate(setup, folder):
         lines.append(f"{offset}\t{marker}\t{len(content)}\t{digest}\t{name}")
     if len(lines) == 1:
         raise ValueError("empty installer")
-    dest = Path(__file__).resolve().parents[1] / "assets" / "catalog.txt"
-    dest.parent.mkdir(exist_ok=True)
+    dest = Path(__file__).resolve().parents[1] / "importer/assets/static/catalog.txt"
+    dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(("\n".join(lines) + "\n").encode())
     print(f"verified {len(lines) - 1} files")
 

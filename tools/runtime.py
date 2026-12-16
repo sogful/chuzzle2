@@ -1,6 +1,6 @@
 import hashlib
 import io
-import os
+import urllib.request
 import shutil
 from pathlib import Path
 import subprocess
@@ -9,10 +9,10 @@ import xml.etree.ElementTree as xml
 import zlib
 import zstandard
 
-apk = Path(".claude/runtime.apk")
+apk = Path("build/runtime.apk")
 digest = "5593adf02d807874fed7a734bdc90b9bbbdd85aae1f4403c38369f17799630dc"
-folder = Path(".claude/pc-runtime")
-tool = Path(os.environ.get("APKTOOL_JAR", r"H:\Users\Admin\Downloads\apktool.jar"))
+folder = Path("build/pc-runtime")
+tool = Path("build/apktool.jar")
 android = "{http://schemas.android.com/apk/res/android}"
 xml.register_namespace("android", android[1:-1])
 
@@ -44,9 +44,20 @@ def archive(path):
     tmp.write_bytes(zstandard.ZstdCompressor(level=3).compress(updated))
     tmp.replace(path)
 
+def fetch(path, url, expected):
+    source = path
+    if not path.exists():
+        source = path.with_suffix(".part")
+        print("downloading", path.name, flush=True)
+        with urllib.request.urlopen(url, timeout=90) as response, source.open("wb") as output:
+            shutil.copyfileobj(response, output)
+    if hashlib.sha256(source.read_bytes()).hexdigest() != expected:
+        raise ValueError(f"checksum mismatch for {source}")
+    if source != path:
+        source.replace(path)
+
 def prepare():
-    if hashlib.sha256(apk.read_bytes()).hexdigest() != digest:
-        raise ValueError("expected Winlator 11.3")
+    fetch(apk, "https://github.com/brunodev85/winlator/releases/download/v11.3.0/Winlator_11.3.apk", digest)
     if not folder.exists():
         subprocess.run(["java", "-jar", tool, "d", "-s", apk, "-o", folder], check=True)
     for path in (folder / "assets").rglob("*.tzst"):
@@ -64,11 +75,13 @@ def prepare():
 ##########################################################################
 
 def package(out):
+    fetch(tool, "https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar",
+          "56d59c524fc764263ba8d345754d8daf55b1887818b15cd3b594f555d249e2db")
     if not (folder / ".ready").exists():
         prepare()
         (folder / ".ready").touch()
     manifest = folder / "AndroidManifest.xml"
-    original = Path(".claude/runtime.xml")
+    original = Path("build/runtime.xml")
     if not original.exists():
         original.write_bytes(manifest.read_bytes())
     tree = xml.parse(original)
@@ -82,7 +95,7 @@ def package(out):
         provider.set(key, provider.get(key).replace("com.winlator", "com.cv.Chuzzle2"))
     entry = xml.parse("AndroidManifest.xml").getroot()
     root.set("package", entry.get("package"))
-    shutil.copyfile("icon.png", folder / "res/drawable/chuzzle.png")
+    shutil.copyfile("importer/assets/images/icon.png", folder / "res/drawable/chuzzle.png")
     app.set(android + "icon", "@drawable/chuzzle")
     app.set(android + "label", "PChuzzle 2!")
     app.set(android + "allowBackup", "false")

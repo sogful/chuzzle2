@@ -1,4 +1,4 @@
-package cat.soggy.chuzzle2;
+package com.cv.Chuzzle2;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -146,7 +146,7 @@ public class main extends Activity {
         job = new Thread(() -> {
             File stage = null;
             String message = null;
-            try (InputStream catalog = getAssets().open("catalog.txt")) {
+            try (InputStream catalog = getAssets().open("importer/assets/static/catalog.txt")) {
                 stage = Files.createTempDirectory(root.toPath(), "import-").toFile();
                 if (code == 1) {
                     try (InputStream input = getContentResolver().openInputStream(uri)) {

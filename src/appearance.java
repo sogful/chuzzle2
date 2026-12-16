@@ -1,4 +1,4 @@
-package cat.soggy.chuzzle2;
+package com.cv.Chuzzle2;
 
 import android.app.Activity;
 import android.net.Uri;
@@ -43,7 +43,7 @@ public final class appearance {
                 return true;
             }
         });
-        Uri.Builder url = Uri.parse("file:///android_asset/ui/index.html").buildUpon();
+        Uri.Builder url = Uri.parse("file:///android_asset/importer/index.html").buildUpon();
         if (ready) url.appendQueryParameter("ready", "1");
         if (busy) url.appendQueryParameter("busy", "1");
         if (status != null) url.appendQueryParameter("status", status);
