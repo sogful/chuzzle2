@@ -1,0 +1,145 @@
+package cat.soggy.chuzzle2;
+
+import java.io.BufferedInputStream;
+import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.io.DataInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.zip.Inflater;
+import java.util.zip.InflaterInputStream;
+
+public final class importer {
+    public interface source {
+        InputStream open(String path) throws IOException;
+    }
+
+    public static void install(InputStream setup, InputStream catalog, File emptydir) throws IOException {
+        if (setup == null) throw new IOException("could not open installer");
+        extract(catalog, emptydir, new archive(setup), null);
+    }
+
+    public static void folder(InputStream catalog, File emptydir, source files) throws IOException {
+        extract(catalog, emptydir, null, files);
+    }
+
+    private static MessageDigest sha256() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException error) {
+            throw new AssertionError(error);
+        }
+    }
+
+    private static boolean matches(MessageDigest hash, String expected) {
+        StringBuilder hex = new StringBuilder(64);
+        for (byte value : hash.digest()) {
+            hex.append(Character.forDigit((value >> 4) & 15, 16));
+            hex.append(Character.forDigit(value & 15, 16));
+        }
+        return expected.contentEquals(hex);
+    }
+
+    /*//////////////////////////////////////////////////////////////////////*/
+
+    private static final class archive {
+        final MessageDigest hash = sha256();
+        final DataInputStream input;
+        int position;
+        int previous = -1;
+        byte[] packed;
+
+        archive(InputStream setup) {
+            input = new DataInputStream(new DigestInputStream(new BufferedInputStream(setup, 65536), hash));
+        }
+
+        InputStream block(int offset, int marker, byte[] buffer) throws IOException {
+            if (offset != previous) {
+                if (offset < position) throw new IOException("invalid file order");
+                while (position < offset) {
+                    int count = Math.min(buffer.length, offset - position);
+                    input.readFully(buffer, 0, count);
+                    position += count;
+                }
+                if (Integer.reverseBytes(input.readInt()) != marker) {
+                    throw new IOException("unsupported or damaged installer");
+                }
+                packed = new byte[marker & Integer.MAX_VALUE];
+                input.readFully(packed);
+                position += packed.length + 4;
+                previous = offset;
+            }
+            return new ByteArrayInputStream(packed);
+        }
+
+        void finish(String expected, byte[] buffer) throws IOException {
+            while (input.read(buffer) != -1) {
+                if (Thread.currentThread().isInterrupted()) throw new IOException("import cancelled");
+            }
+            if (!matches(hash, expected)) throw new IOException("installer checksum mismatch");
+        }
+    }
+
+    /*//////////////////////////////////////////////////////////////////////*/
+
+    private static void extract(InputStream catalog, File dir, archive setup, source files) throws IOException {
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot create game folder");
+        String[] contents = dir.list();
+        if (contents == null || contents.length != 0) throw new IOException("expected an empty game folder");
+        BufferedReader reader = new BufferedReader(new InputStreamReader(catalog, StandardCharsets.UTF_8));
+        String expected = reader.readLine();
+        byte[] buffer = new byte[65536];
+        String line;
+        int count = 0;
+        while ((line = reader.readLine()) != null) {
+            if (Thread.currentThread().isInterrupted()) throw new IOException("import cancelled");
+            String[] item = line.split("\t", 5);
+            if (item.length != 5) throw new IOException("invalid game catalog");
+            int offset = Integer.parseInt(item[0]);
+            int marker = Integer.parseInt(item[1]);
+            int size = Integer.parseInt(item[2]);
+            String name = item[4];
+            File dest = new File(dir, name);
+            if (!dest.getCanonicalPath().startsWith(dir.getCanonicalPath() + File.separator)) {
+                throw new IOException("invalid game path");
+            }
+            File parent = dest.getParentFile();
+            if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("cannot create " + name);
+            Inflater decoder = setup != null && marker < 0 ? new Inflater(true) : null;
+            try (InputStream raw = setup == null ? files.open(name) : setup.block(offset, marker, buffer)) {
+                if (raw == null) throw new IOException("missing " + name);
+                InputStream data = decoder == null ? raw : new InflaterInputStream(raw, decoder, buffer.length);
+                write(data, dest, size, item[3], buffer);
+            } finally {
+                if (decoder != null) decoder.end();
+            }
+            count++;
+        }
+        if (count == 0) throw new IOException("empty game catalog");
+        if (setup != null) setup.finish(expected, buffer);
+    }
+
+    private static void write(InputStream data, File dest, int size, String expected, byte[] buffer)
+            throws IOException {
+        MessageDigest hash = sha256();
+        try (FileOutputStream out = new FileOutputStream(dest)) {
+            int n;
+            while ((n = data.read(buffer)) != -1) {
+                if (n > size) throw new IOException("unexpected file size for " + dest.getName());
+                out.write(buffer, 0, n);
+                hash.update(buffer, 0, n);
+                size -= n;
+            }
+        }
+        if (size != 0 || !matches(hash, expected)) {
+            throw new IOException("unsupported or damaged file " + dest.getName());
+        }
+    }
+}
