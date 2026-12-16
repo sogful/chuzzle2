@@ -1,0 +1,124 @@
+@font-face {
+    font-family: "chuzzle script"; src: url("chuzzlescript.woff2");
+}
+@font-face {
+    font-family: "harlow solid"; src: url("harlowsolidlet.woff2");
+}
+@font-face {
+    font-family: "nimbus sans becker"; src: url("nimbussansbeckerpblack.woff2");
+}
+
+body {
+    margin: 0; background: #050177;
+    color: #fff; text-align: center;
+    font-family: "nimbus sans becker", sans-serif;
+    user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.vignette {position: fixed}
+main {
+    position: relative; z-index: 4;
+    min-height: var(--vh); box-sizing: border-box;
+    display: flex; flex-direction: column;
+    align-items: center; overflow: hidden;
+    padding-bottom: max(42px, 8vh);
+}
+.logo {
+    flex: none; width: min(129vw, 92vh, 780px);
+    overflow: hidden; aspect-ratio: 1.86 / 1;
+    -webkit-mask-image: linear-gradient(#000 87%, transparent);
+    mask-image: linear-gradient(#000 87%, transparent);
+}
+.logo img {
+    display: block; width: 100%;
+}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+.popup {
+    position: relative; isolation: isolate;
+    width: min(76vw, 370px); margin: auto;
+    margin-top: max(29px, 5vh); border-radius: 0.65em;
+    font-size: clamp(12px, 3.5vw, 17px); background: #ffd200;
+    box-shadow:
+        0 0 0 0.16em #ffd200, 0 0 0 0.31em #ffdc0e,
+        0 0 0 0.46em #ffe619, 0 0 0 0.61em #ffef21,
+        0 0 0 0.76em #fff928, 0 0 0 0.91em #ffd632,
+        0 0 0 1.06em #ffdd3a, 0 0 0 1.21em #ffe543,
+        0 0 0 1.36em #ffed4c, 0 0 0 1.7em #ffff80,
+        0 0 0 1.86em #f0807e, 0 0 0 2.02em #fd8886,
+        0 0 0 2.18em #ff8d89, 0 0 0 2.34em #ff928f,
+        0 0 0 2.78em rgba(0,0,0,0.25);
+}
+.puglows {
+    position: absolute; inset: -2.34em;
+    border-radius: 2.99em; overflow: hidden;
+    pointer-events: none; z-index: -1;
+}
+.puw, .pur {
+    position: absolute; inset: -2.2em;
+    opacity: 0.7; filter: blur(0.28em);
+    mix-blend-mode: screen;
+}
+.puw {
+    background:
+        radial-gradient(circle at 0 0, #fff 0 4em, transparent 6em),
+        radial-gradient(circle at 100% 100%, #fff 0 4em, transparent 6em);
+}
+.pur {
+    background:
+        radial-gradient(circle at 100% 0, #f00 0 4.5em, transparent 6em),
+        radial-gradient(circle at 0 100%, #f00 0 4.5em, transparent 6em);
+}
+.pucontent {
+    display: flex; flex-direction: column;
+    align-items: center; padding: 1.25em 0.68em;
+    border-radius: inherit; gap: 0.7em;
+    box-shadow: 0 0 0 0.32em #03104d;
+    background: linear-gradient(#353e72 0%, #03104d 20%, #03104d 80%, #353e72 100%);
+}
+.status {
+    margin: 0 0.35em 0.25em; font-size: 1.35em;
+    line-height: 1.2; overflow-wrap: anywhere;
+    white-space: pre-line; text-wrap: balance;
+    text-shadow: 0 0.1em 0 #000;
+}
+a {
+    width: 100%; border-radius: 0.25em;
+    min-height: 44px; box-sizing: border-box;
+    font: 100 2em/1.2 "chuzzle script", "harlow solid", sans-serif;
+    text-transform: capitalize; text-decoration: none;
+    color: #fff; padding-block: 0.25em;
+    background: linear-gradient(140deg, #6225fd 0%, #1130bf 30%, #1130bf 80%, #a2aee6 100%);
+    --r: 0.091em; text-shadow: var(--ring);
+}
+a:active {
+    background: linear-gradient(140deg, #a259fd 0%, #6225fd 30%, #6020cf 80%, #ba9fe6 100%);
+    transform: translateY(2px);
+}
+.play {font-size: 2.7em}
+.progress img {
+    width: 3em; animation: ringturn 2.4s linear infinite;
+}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+@media (orientation: landscape) and (max-aspect-ratio: 4/3) {
+    .logo {width: 70vh}
+}
+@media (min-aspect-ratio: 4/3) {
+    :root {--u: 82vh}
+    main {
+        display: grid; grid-template-columns: 50% 50%;
+        padding: 0 4vw 0 0; justify-items: center;
+    }
+    .logo {
+        align-self: start; width: min(64vw, 116vh);
+    }
+    .popup {
+        width: min(38vw, 370px); margin: 42px 0;
+        font-size: clamp(12px, 3.8vh, 17px);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {animation: none !important}
+}

@@ -7,54 +7,18 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
-import android.view.Gravity;
-import android.widget.*;
+import android.view.WindowManager;
+
 import java.io.*;
 import java.nio.file.Files;
 import java.util.*;
 
 public class main extends Activity {
     private File root;
-    private TextView status;
-    private Button setup, folder, launch;
     private Thread job;
-
-    private Button button(LinearLayout view, String label, Runnable action) {
-        Button button = new Button(this);
-        button.setText(label);
-        button.setAllCaps(false);
-        button.setOnClickListener(v -> action.run());
-        view.addView(button, -1, -2);
-        return button;
-    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setGravity(Gravity.CENTER);
-        int pad = (int)(24 * getResources().getDisplayMetrics().density);
-        content.setPadding(pad, pad * 3, pad, pad * 2);
-        scroll.addView(content);
-        setContentView(scroll);
-        TextView title = new TextView(this);
-        title.setText("Chuzzle 2");
-        title.setTextSize(30);
-        content.addView(title);
-        status = new TextView(this);
-        status.setTextSize(17);
-        status.setPadding(0, pad, 0, pad);
-        content.addView(status, -1, -2);
-        setup = button(content, "select installer", () -> startActivityForResult(
-            new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1));
-        folder = button(content, "select game folder", () -> startActivityForResult(
-            new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 2));
-        launch = button(content, "open Winlator", () -> {
-            Intent intent = getPackageManager().getLaunchIntentForPackage("com.winlator");
-            if (intent != null) startActivity(intent);
-            else status.setText("install Winlator first");
-        });
         for (File dir : getExternalMediaDirs()) {
             if (dir != null && dir.canWrite()) {
                 root = dir;
@@ -65,14 +29,38 @@ public class main extends Activity {
     }
 
     private void display(String message) {
-        boolean ready = root != null && new File(root, "game/play.bat").isFile();
-        setup.setEnabled(!ready && root != null && job == null);
-        folder.setEnabled(setup.isEnabled());
-        launch.setVisibility(ready ? 0 : 8);
-        if (root == null) status.setText("media storage unavailable");
-        else if (message != null) status.setText(message);
-        else if (ready) status.setText("game imported\n\nmap this folder to a drive in Winlator and run game\\play.bat\n\n" + root);
-        else status.setText("select SetupChuzzle2.exe or your installed Windows game folder. this preview requires Winlator.");
+        boolean ready = root != null && new File(root, "game/Chuzzle2.exe").isFile();
+        if (job != null) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        appearance.show(this, root == null ? "media storage unavailable" : message, ready,
+            job != null || root == null,
+            () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1),
+            () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 2),
+            this::play);
+    }
+
+    private void play() {
+        if (job != null) return;
+        job = new Thread(() -> {
+            try {
+                Intent game = runtime.prepare(this, root);
+                runOnUiThread(() -> {
+                    job = null;
+                    if (isDestroyed()) return;
+                    display(null);
+                    startActivity(game);
+                });
+            } catch (Exception error) {
+                android.util.Log.e("Chuzzle", "startup failed", error);
+                runOnUiThread(() -> {
+                    job = null;
+                    if (!isDestroyed()) display("could not start game. " + error);
+                });
+            }
+        });
+        display("preparing game");
+        job.start();
     }
 
     /*//////////////////////////////////////////////////////////////////////*/
@@ -130,8 +118,6 @@ public class main extends Activity {
                 } else {
                     importer.folder(catalog, stage, new tree(uri));
                 }
-                String script = "@echo off\r\ncd /d \"%~dp0\"\r\nset \"APPDATA=%~dp0..\"\r\nstart /wait Chuzzle2.exe\r\n";
-                Files.write(new File(stage, "play.bat").toPath(), script.getBytes("US-ASCII"));
                 Files.move(stage.toPath(), new File(root, "game").toPath());
             } catch (Exception error) {
                 message = "import failed. " + error.getMessage();

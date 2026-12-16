@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
 import subprocess
+import zipfile
+from tools import runtime
 
 root = Path(__file__).resolve().parent
 os.chdir(root)
@@ -21,11 +23,18 @@ def run(*args):
 
 run("javac", "-source", "8", "-target", "8", "-classpath", jar, "-d", classes, *Path("src").rglob("*.java"))
 run(tools / "d8.bat", "--lib", jar, "--min-api", 26, "--output", out, *classes.rglob("*.class"))
-run(tools / "aapt.exe", "package", "-f", "-M", "AndroidManifest.xml", "-A", "assets", "-I", jar, "-F", out / "base.apk")
-import zipfile
-with zipfile.ZipFile(out / "base.apk", "a") as package:
-    package.write(out / "classes.dex", "classes.dex")
-run(tools / "zipalign.exe", "-f", "4", out / "base.apk", out / "aligned.apk")
+base = out / "base.apk"
+if not base.exists() or any(p.stat().st_mtime > base.stat().st_mtime for p in
+                            [Path("AndroidManifest.xml"), Path("tools/runtime.py")]):
+    runtime.package(base)
+import shutil
+shutil.copyfile(base, out / "combined.apk")
+with zipfile.ZipFile(out / "combined.apk", "a", compression=zipfile.ZIP_DEFLATED) as package:
+    package.write(out / "classes.dex", "classes2.dex")
+    for asset in Path("assets").rglob("*"):
+        if asset.is_file():
+            package.write(asset, asset.as_posix())
+run(tools / "zipalign.exe", "-f", "4", out / "combined.apk", out / "aligned.apk")
 key = out / "debug.jks"
 if not key.exists():
     run("keytool", "-genkeypair", "-keystore", key, "-alias", "dev", "-keyalg", "RSA",

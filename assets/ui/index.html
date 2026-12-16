@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; object-src 'none'; connect-src 'none'; base-uri 'none'">
+    <title>Chuzzle 2</title>
+    <link rel="stylesheet" href="scene.css">
+    <link rel="stylesheet" href="import.css">
+    <script src="scene.js" defer></script>
+    <script src="import.js" defer></script>
+</head>
+<body>
+    <div class="sky" aria-hidden="true">
+        <div class="pillars left">
+            <span class="pillar plred"></span>
+            <span class="pillar plamber"></span>
+            <span class="pillar plmagenta"></span>
+        </div>
+        <div class="pillars right">
+            <span class="pillar plred"></span>
+            <span class="pillar plamber"></span>
+            <span class="pillar plmagenta"></span>
+        </div>
+        <div class="bigstars"></div>
+        <div class="bg"></div>
+        <div class="stripes"></div>
+        <div class="stripes front"></div>
+    </div>
+    <div class="vignette"></div>
+    <main>
+        <div class="logo"><img src="title.png" alt="Chuzzle 2"></div>
+        <div class="popup">
+            <div class="puglows"><span class="puw"></span><span class="pur"></span></div>
+            <div class="pucontent">
+                <p class="status" role="status"></p>
+                <div class="progress" hidden><img src="star.png" alt=""></div>
+                <a class="setup" href="chuzzle://setup" hidden>select installer</a>
+                <a class="folder" href="chuzzle://folder" hidden>select game folder</a>
+                <a class="play" href="chuzzle://play" hidden>play!</a>
+            </div>
+        </div>
+    </main>
+</body>
+</html>
