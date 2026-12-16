@@ -52,7 +52,7 @@ public class main extends Activity {
 
     private void immersive() {
         if (Build.VERSION.SDK_INT >= 30) {
-            WindowInsetsController bars = getWindow().getInsetsController();
+            WindowInsetsController bars = getWindow().getDecorView().getWindowInsetsController();
             if (bars == null) return;
             bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             bars.hide(WindowInsets.Type.systemBars());
