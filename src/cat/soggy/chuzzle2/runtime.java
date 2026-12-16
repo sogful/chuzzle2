@@ -41,6 +41,10 @@ final class runtime {
     }
 
     static synchronized Intent prepare(Context context, File media) throws Exception {
+        for (String[] alias : new String[][]{{"fs", "files"}, {"ca", "cache"}, {"stor", "storage"}}) {
+            File link = new File(context.getDataDir(), alias[0]);
+            if (!Files.isSymbolicLink(link.toPath())) Os.symlink(alias[1], link.getAbsolutePath());
+        }
         Object fs = call(type("xenvironment.RootFS"), "find", new Class[]{Context.class}, context);
         File root = (File)call(fs, "getRootDir", none);
         if (!(boolean)call(fs, "isValid", none)) {

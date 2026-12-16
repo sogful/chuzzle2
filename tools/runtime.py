@@ -11,7 +11,7 @@ import zstandard
 
 apk = Path(".claude/runtime.apk")
 digest = "5593adf02d807874fed7a734bdc90b9bbbdd85aae1f4403c38369f17799630dc"
-folder = Path(".claude/unpacked")
+folder = Path(".claude/pc-runtime")
 tool = Path(os.environ.get("APKTOOL_JAR", r"H:\Users\Admin\Downloads\apktool.jar"))
 android = "{http://schemas.android.com/apk/res/android}"
 xml.register_namespace("android", android[1:-1])
@@ -19,7 +19,13 @@ xml.register_namespace("android", android[1:-1])
 ##########################################################################
 
 def relocate(data):
-    return data.replace(b"/data/data/com.winlator", b"/data/data/cat.soggy.c2")
+    old = b"/data/data/com.winlator/"
+    new = b"/data/data/com.cv.Chuzzle2/"
+    for source, target in ((b"files", b"fs"), (b"cache", b"ca"), (b"storage", b"stor")):
+        data = data.replace(old + source, new + target)
+    if old in data:
+        raise ValueError("unrecognized runtime path")
+    return data
 
 def archive(path):
     with zstandard.ZstdDecompressor().stream_reader(path.open("rb")) as stream:
@@ -73,12 +79,12 @@ def package(out):
             root.remove(node)
     for provider in app.findall("provider"):
         key = android + "authorities"
-        provider.set(key, provider.get(key).replace("com.winlator", "cat.soggy.c2"))
+        provider.set(key, provider.get(key).replace("com.winlator", "com.cv.Chuzzle2"))
     entry = xml.parse("AndroidManifest.xml").getroot()
     root.set("package", entry.get("package"))
     shutil.copyfile("icon.png", folder / "res/drawable/chuzzle.png")
     app.set(android + "icon", "@drawable/chuzzle")
-    app.set(android + "label", "Chuzzle 2")
+    app.set(android + "label", "PChuzzle 2!")
     app.set(android + "allowBackup", "false")
     first = app.find("activity")
     first.remove(first.find("intent-filter"))
