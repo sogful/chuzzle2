@@ -25,7 +25,7 @@ run("javac", "-source", "8", "-target", "8", "-classpath", jar, "-d", classes, *
 run(tools / "d8.bat", "--lib", jar, "--min-api", 26, "--output", out, *classes.rglob("*.class"))
 base = out / "base.apk"
 if not base.exists() or any(p.stat().st_mtime > base.stat().st_mtime for p in
-                            [Path("AndroidManifest.xml"), Path("tools/runtime.py")]):
+                            [Path("AndroidManifest.xml"), Path("tools/runtime.py"), Path("icon.png")]):
     runtime.package(base)
 import shutil
 shutil.copyfile(base, out / "combined.apk")

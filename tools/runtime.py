@@ -1,6 +1,7 @@
 import hashlib
 import io
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import tarfile
@@ -75,6 +76,8 @@ def package(out):
         provider.set(key, provider.get(key).replace("com.winlator", "cat.soggy.c2"))
     entry = xml.parse("AndroidManifest.xml").getroot()
     root.set("package", entry.get("package"))
+    shutil.copyfile("icon.png", folder / "res/drawable/chuzzle.png")
+    app.set(android + "icon", "@drawable/chuzzle")
     app.set(android + "label", "Chuzzle 2")
     app.set(android + "allowBackup", "false")
     first = app.find("activity")

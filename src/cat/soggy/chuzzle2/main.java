@@ -49,6 +49,7 @@ public class main extends Activity {
                     job = null;
                     if (isDestroyed()) return;
                     display(null);
+                    getApplication().registerActivityLifecycleCallbacks(new touch());
                     startActivity(game);
                 });
             } catch (Exception error) {

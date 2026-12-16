@@ -46,8 +46,16 @@ final class runtime {
             if (profile == null) throw new IOException("could not create game environment");
         }
         call(profile, "setDrives", string, "D:" + media.getAbsolutePath());
-        call(profile, "setScreenSize", string, "960x540");
-        call(profile, "setEnvVars", string, "WINEESYNC=1 DXVK_FRAME_RATE=30");
+        File config = new File(context.getFilesDir(), "graphics.json");
+        JSONObject graphics = config.isFile() ? new JSONObject(new String(Files.readAllBytes(config.toPath()), "UTF-8")) : new JSONObject();
+        call(profile, "setScreenSize", string, graphics.optString("size", "960x540"));
+        call(profile, "setBox64Preset", string, graphics.optString("cpu", "PERFORMANCE"));
+        call(profile, "setGraphicsDriver", string, graphics.optString("driver", "vortek,gladio"));
+        call(profile, "setDXWrapper", string, graphics.optString("wrapper", "dxvk"));
+        call(profile, "setDXWrapperConfig", string, graphics.optString("dx", "framerate=30"));
+        call(profile, "setEnvVars", string, graphics.optString("environment", "WINEESYNC=1 DXVK_FRAME_RATE=30"));
+        call(profile, "setGraphicsDriverConfig", string, graphics.optString("options",
+            "asyncPipelineCreation=true,resourceMemoryType=3,presentMode=2,framerate=30|"));
         call(profile, "saveData", none);
         File saves = new File(media, "Chuzzle2");
         Files.createDirectories(saves.toPath());

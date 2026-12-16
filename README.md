@@ -1,11 +1,11 @@
-# Chuzzle 2 importer
+# Chuzzle 2 for Android
 
-this Android prototype imports the standalone Windows build from SetupChuzzle2.exe or its installed folder. it needs a separate Winlator installation. it contains no game files.
+install the arm64 apk. select SetupChuzzle2.exe or its extracted Windows folder, then tap Play. the included catalog matches the standalone Windows build 1183. all 617 files are verified locally and copied once. the source can then be removed.
 
-run `python build.py` on Windows with JDK 17 on PATH, Android SDK platform 36 and build tools 36.1.0 under %LOCALAPPDATA%\Android\Sdk. the debug apk is in `.claude/build/chuzzle2.apk`.
+the app creates its own Wine environment on first play. it does not need another app or a configured drive. saves are under `Android/media/cat.soggy.c2/Chuzzle2/`. back up this folder before uninstalling. the game files are in the adjacent game folder.
 
-select the installer or game folder in Files. the importer checks all 617 files against the included catalog and only publishes a complete copy. to target another verified build, run `python tools/catalog.py "path\to\SetupChuzzle2.exe" "path\to\Chuzzle2"` with 7-Zip on PATH and rebuild.
+## building
 
-map `/storage/emulated/0/Android/media/cat.soggy.chuzzle2` to a drive in Winlator. open that drive and run `game\play.bat`. the batch file sets APPDATA so the game can create Chuzzle2 beside game. back up that folder before uninstalling. the open Winlator button opens the container list.
+use Windows with Python, zstandard, JDK 17, Android SDK platform 36 and build tools 36.1.0 in the default SDK directory. set `APKTOOL_JAR` to apktool 2.11.1. save the [Winlator 11.3 arm64 release](https://github.com/brunodev85/winlator/releases/tag/v11.3.0) as `.claude/runtime.apk` and run `python build.py`. the local debug build is `.claude/build/chuzzle2.apk`. keep its signing key for updates.
 
-on a Redmi Note 15 with Winlator 11.3, a separate test copy reached the title screen using Vortek and DXVK, then lost the Vulkan device. WineD3D exited during startup. the media drive mapping and gameplay are unverified.
+the build checks the runtime digest before unpacking, relocates the bundled filesystem, and adds the importer and game launcher. Winlator's target SDK 28 is retained for native executable support. the game itself is not included. for a different non-solid NSIS Deflate release, regenerate the catalog with 7-Zip on PATH using `python tools/catalog.py "path\to\SetupChuzzle2.exe" "path\to\Chuzzle2"`.
