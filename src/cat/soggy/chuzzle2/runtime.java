@@ -26,6 +26,20 @@ final class runtime {
 
     /*//////////////////////////////////////////////////////////////////////*/
 
+    static String result(Context context) {
+        File log = new File(context.getFilesDir(), "rootfs/home/xuser-1/.cache/Chuzzle2_d3d11.log");
+        if (!log.isFile()) return null;
+        try (java.io.BufferedReader lines = Files.newBufferedReader(log.toPath())) {
+            String line;
+            while ((line = lines.readLine()) != null) {
+                if (line.contains("VK_ERROR_DEVICE_LOST")) return "the graphics driver stopped responding";
+            }
+        } catch (IOException error) {
+            android.util.Log.w("Chuzzle", "could not read graphics log", error);
+        }
+        return null;
+    }
+
     static synchronized Intent prepare(Context context, File media) throws Exception {
         Object fs = call(type("xenvironment.RootFS"), "find", new Class[]{Context.class}, context);
         File root = (File)call(fs, "getRootDir", none);
@@ -52,10 +66,10 @@ final class runtime {
         call(profile, "setBox64Preset", string, graphics.optString("cpu", "PERFORMANCE"));
         call(profile, "setGraphicsDriver", string, graphics.optString("driver", "vortek,gladio"));
         call(profile, "setDXWrapper", string, graphics.optString("wrapper", "dxvk"));
-        call(profile, "setDXWrapperConfig", string, graphics.optString("dx", "framerate=30"));
-        call(profile, "setEnvVars", string, graphics.optString("environment", "WINEESYNC=1 DXVK_FRAME_RATE=30"));
-        call(profile, "setGraphicsDriverConfig", string, graphics.optString("options",
-            "asyncPipelineCreation=true,resourceMemoryType=3,presentMode=2,framerate=30|"));
+        call(profile, "setDXWrapperConfig", string, graphics.optString("dx", ""));
+        call(profile, "setEnvVars", string, graphics.optString("environment",
+            "WINEESYNC=1 DXVK_FRAME_RATE=30 DXVK_STATE_CACHE=0 DXVK_LOG_LEVEL=error DXVK_LOG_PATH=Z:\\home\\xuser\\.cache"));
+        call(profile, "setGraphicsDriverConfig", string, graphics.optString("options", ""));
         call(profile, "saveData", none);
         File saves = new File(media, "Chuzzle2");
         Files.createDirectories(saves.toPath());

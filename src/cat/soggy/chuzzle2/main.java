@@ -25,7 +25,7 @@ public class main extends Activity {
                 break;
             }
         }
-        display(null);
+        display(getIntent().hasExtra("start_path") ? runtime.result(this) : null);
     }
 
     private void display(String message) {
