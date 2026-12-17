@@ -22,13 +22,13 @@ public final class importer {
         InputStream open(String path) throws IOException;
     }
 
-    public static void install(InputStream setup, InputStream catalog, File emptydir) throws IOException {
+    public static void install(InputStream setup, InputStream catalog, File game) throws IOException {
         if (setup == null) throw new IOException("could not open installer");
-        extract(catalog, emptydir, new archive(setup), null);
+        extract(catalog, game, new archive(setup), null);
     }
 
-    public static void folder(InputStream catalog, File emptydir, source files) throws IOException {
-        extract(catalog, emptydir, null, files);
+    public static void folder(InputStream catalog, File game, source files) throws IOException {
+        extract(catalog, game, null, files);
     }
 
     static void settings(android.content.Context context, File media) throws IOException {
@@ -193,10 +193,19 @@ public final class importer {
 
     /*//////////////////////////////////////////////////////////////////////*/
 
-    private static void extract(InputStream catalog, File dir, archive setup, source files) throws IOException {
+    static boolean ready(File dir) {
+        return new File(dir, "Chuzzle2.exe").isFile() && !new File(dir, ".importing").exists();
+    }
+
+    private static synchronized void extract(InputStream catalog, File dir, archive setup, source files) throws IOException {
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot create game folder");
-        String[] contents = dir.list();
-        if (contents == null || contents.length != 0) throw new IOException("expected an empty game folder");
+        File pending = new File(dir, ".importing");
+        if (!pending.isFile()) {
+            String[] contents = dir.list();
+            if (contents == null || contents.length != 0 || !pending.createNewFile()) {
+                throw new IOException("The game folder is already in use.");
+            }
+        }
         BufferedReader reader = new BufferedReader(new InputStreamReader(catalog, StandardCharsets.UTF_8));
         String expected = reader.readLine();
         byte[] buffer = new byte[65536];
@@ -228,6 +237,7 @@ public final class importer {
         }
         if (count == 0) throw new IOException("empty game catalog");
         if (setup != null) setup.finish(expected, buffer);
+        Files.delete(pending.toPath());
     }
 
     private static void write(InputStream data, File dest, int size, String expected, byte[] buffer)

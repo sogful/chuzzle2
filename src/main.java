@@ -18,7 +18,6 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 
 import java.io.*;
-import java.nio.file.Files;
 import java.util.*;
 
 public class main extends Activity {
@@ -76,7 +75,7 @@ public class main extends Activity {
     }
 
     private boolean ready() {
-        return root != null && new File(root, "game/Chuzzle2.exe").isFile();
+        return root != null && importer.ready(new File(root, "game"));
     }
 
     private void display(String message) {
@@ -180,21 +179,19 @@ public class main extends Activity {
         if (result != RESULT_OK || data == null || data.getData() == null || job != null) return;
         Uri uri = data.getData();
         job = new Thread(() -> {
-            File stage = null;
             String message = null;
             try (InputStream catalog = getAssets().open("importer/assets/static/catalog.txt")) {
-                stage = Files.createTempDirectory(root.toPath(), "import-").toFile();
+                File game = new File(root, "game");
                 if (code == 1) {
                     try (InputStream input = getContentResolver().openInputStream(uri)) {
-                        importer.install(input, catalog, stage);
+                        importer.install(input, catalog, game);
                     }
                 } else {
-                    importer.folder(catalog, stage, new tree(uri));
+                    importer.folder(catalog, game, new tree(uri));
                 }
-                Files.move(stage.toPath(), new File(root, "game").toPath());
             } catch (Exception error) {
                 message = "import failed. " + error.getMessage();
-                if (stage != null) discard(stage);
+                android.util.Log.e("Chuzzle", "import failed", error);
             }
             String resulttext = message;
             runOnUiThread(() -> {
@@ -206,15 +203,6 @@ public class main extends Activity {
         });
         display("copying and checking game files");
         job.start();
-    }
-
-    private void discard(File dir) {
-        File[] files = dir.listFiles();
-        if (files != null) for (File file : files) {
-            if (file.isDirectory() && !Files.isSymbolicLink(file.toPath())) discard(file);
-            else file.delete();
-        }
-        dir.delete();
     }
 
     @Override protected void onDestroy() {
