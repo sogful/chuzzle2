@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import tarfile
 import xml.etree.ElementTree as xml
+import zipfile
 import zlib
 import zstandard
 
@@ -66,8 +67,50 @@ def prepare():
         data = path.read_bytes()
         if b"/data/data/com.winlator" in data:
             path.write_bytes(relocate(data))
+
+
+##########################################################################
+
+
+def display():
+    project = Path("build/display")
+    if not project.exists():
+        subprocess.run(["java", "-jar", tool, "d", "-r", "--no-assets", apk, "-o", project], check=True)
+    source = project / "smali/com/winlator"
+
+    def replace(path, signature, body):
+        file = source / (path + ".smali")
+        text = file.read_text(encoding="utf-8")
+        start = text.index(signature) + len(signature)
+        end = text.index(".end method", start)
+        file.write_text(text[:start] + "\n" + body + "\n" + text[end:], encoding="utf-8")
+
+    empty = "    .locals 0\n    return-void"
+    replace("core/PreloaderDialog", ".method public declared-synchronized show(I)V", empty)
+    replace("renderer/GLRenderer", ".method private renderCursor()V", empty)
+    renderer = source / "renderer/GLRenderer.smali"
+    text = renderer.read_text(encoding="utf-8")
+    start = text.index(".method private renderWindowDrawable(")
+    at = text.index("    iget-object v0, p1, Lcom/winlator/xserver/Drawable;->renderLock:", start)
+    if ":gameframe" not in text[start:at]:
+        guard = """    iget-object v0, p0, Lcom/winlator/renderer/GLRenderer;->xServer:Lcom/winlator/xserver/XServer;
+    iget-object v0, v0, Lcom/winlator/xserver/XServer;->screenInfo:Lcom/winlator/xserver/ScreenInfo;
+    iget-short v1, v0, Lcom/winlator/xserver/ScreenInfo;->width:S
+    iget-short v2, p1, Lcom/winlator/xserver/Drawable;->width:S
+    if-ne v1, v2, :skipwindow
+    iget-short v1, v0, Lcom/winlator/xserver/ScreenInfo;->height:S
+    iget-short v2, p1, Lcom/winlator/xserver/Drawable;->height:S
+    if-eq v1, v2, :gameframe
+    :skipwindow
+    return-void
+    :gameframe
+"""
+        renderer.write_text(text[:at] + guard + text[at:], encoding="utf-8")
+    output = Path("build/display.apk")
+    subprocess.run(["java", "-jar", tool, "b", project, "-o", output], check=True)
     dex = folder / "classes.dex"
-    data = bytearray(relocate(dex.read_bytes()))
+    with zipfile.ZipFile(output) as package:
+        data = bytearray(relocate(package.read("classes.dex")))
     data[12:32] = hashlib.sha1(data[32:]).digest()
     data[8:12] = zlib.adler32(data[12:]).to_bytes(4, "little")
     dex.write_bytes(data)
@@ -80,6 +123,16 @@ def package(out):
     if not (folder / ".ready").exists():
         prepare()
         (folder / ".ready").touch()
+    display()
+    (folder / "res/values/launch.xml").write_text("""<resources>
+    <style name="Launch" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="android:windowSplashScreenBackground">@android:color/black</item>
+    </style>
+</resources>""", encoding="utf-8")
     manifest = folder / "AndroidManifest.xml"
     original = Path("build/runtime.xml")
     if not original.exists():
