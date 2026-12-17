@@ -39,7 +39,8 @@ final class display {
         String resolution = size.replace('x', ',');
         String before = file.isFile()
             ? new String(Files.readAllBytes(file.toPath()), StandardCharsets.ISO_8859_1) : "";
-        String after = before;
+        String after = set(before, "ChuzzlyCursor", "false");
+        after = set(after, "ChuzzlyCursorType", "0");
         for (String suffix : new String[]{"", "[Fullscreen]"}) {
             after = set(after, "Graphics.Fullscreen" + monitor + suffix, "true");
             after = set(after, "Graphics.Resolution" + monitor + suffix, resolution);
