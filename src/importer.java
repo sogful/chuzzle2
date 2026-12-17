@@ -31,21 +31,27 @@ public final class importer {
         extract(catalog, emptydir, null, files);
     }
 
-    static boolean settings(android.content.Context context, File media, boolean portrait) throws IOException {
+    static void settings(android.content.Context context, File media) throws IOException {
         File game = new File(media, "game/Chuzzle2.exe");
-        if (game.length() != 5286400) return false;
+        if (game.length() != 5286400) return;
         int fullscreen = 0x1d654a;
         byte[] data = Files.readAllBytes(game.toPath());
         String current = digest(data);
-        String vertical = "7e854225103161cd2439d4456bbf6f1f0813695d9feef23c781d0c0fbaa4a0c1";
+        String vertical = "9351ea1eb34ca3b6c324526979f417730036f7ac74b9772f91786678d3335dd5";
         String horizontal = "c7489b7cdc22602d01d880abad46d865d318511d828710ca14797fba8f288c16";
-        String target = portrait ? vertical : horizontal;
-        if (current.equals(target)) return portrait;
+        // String target = portrait ? vertical : horizontal;
+        String target = horizontal;
+        if (current.equals(target)) return;
         if (current.equals("cfd5d50c379e0d805a25f40701f073545ffaf62e3cee30cad21f15ab9bd53d1c")) {
             Files.write(new File(context.getFilesDir(), "Chuzzle2.original").toPath(), data);
-        } else if (!current.equals("55ee3551e38c478bf3c2590b49feecb22f55bb0747e35d088be6bf34e1966b8a")
-                && !current.equals(vertical) && !current.equals(horizontal)) {
-            return false;
+        } else if (current.equals(vertical)
+                || current.equals("7e854225103161cd2439d4456bbf6f1f0813695d9feef23c781d0c0fbaa4a0c1")) {
+            data = Files.readAllBytes(new File(context.getFilesDir(), "Chuzzle2.original").toPath());
+            if (!digest(data).equals("cfd5d50c379e0d805a25f40701f073545ffaf62e3cee30cad21f15ab9bd53d1c")) {
+                throw new IOException("check the original game files");
+            }
+        } else if (!current.equals("55ee3551e38c478bf3c2590b49feecb22f55bb0747e35d088be6bf34e1966b8a")) {
+            return;
         }
         int gamepad = fullscreen + 0xa4;
         data[fullscreen] = (byte)0xe9;
@@ -54,18 +60,46 @@ public final class importer {
         // route F12 release to the game's save callback
         patch(data, 0x323afb, "4883fe7b7537488b0d48a51d004885c9742b488b01ff90f8010000eb20");
         // virtual height, title button radius and spacing, board height
-        patch(data, 0x1d959d, portrait ? "bba12400" : "73272500");
-        patch(data, 0x1d95c2, portrait ? "f00a0000" : "20030000");
-        patch(data, 0x2d1420, portrait ? "a0b11400" : "e00d1400");
-        patch(data, 0x2d1444, portrait ? "580e1400" : "f4e11300");
-        patch(data, 0x182ec9, portrait ? "f30f10059bcd28009090909090" : "f30f104124f30f5c057af32800");
+        // patch(data, 0x1d959d, portrait ? "bba12400" : "73272500");
+        // patch(data, 0x1d95c2, portrait ? "f00a0000" : "20030000");
+        // patch(data, 0x2d1420, portrait ? "a0b11400" : "e00d1400");
+        // patch(data, 0x2d1444, portrait ? "580e1400" : "f4e11300");
+        // patch(data, 0x182ec9, portrait ? "f30f10059bcd28009090909090" : "f30f104124f30f5c057af32800");
+        // layout(data, portrait);
         if (!digest(data).equals(target)) throw new IOException("unexpected game layout");
         File stage = new File(game.getParentFile(), ".settings.tmp");
         Files.write(stage.toPath(), data);
         Files.move(stage.toPath(), game.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
             java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        return portrait;
+        // return portrait;
     }
+
+    /*//////////////////////////////////////////////////////////////////////*/
+
+    // private static void layout(byte[] data, boolean portrait) {
+        // use the bottom-centered board with room for its frame
+        // patch(data, 0x182a5a, portrait ? "909090909090" : "0f855d040000");
+        // patch(data, 0x182c45, portrait ? "909090909090" : "0f84ac0b0000");
+        // patch(data, 0x182c52, portrait ? "eb4d9090909090" : "80b9d40e000071");
+        // patch(data, 0x182ac8, portrait ? "c8f72800" : "8ccb2800");
+        // patch(data, 0x182ae2, portrait ? "6ad12800" : "16d12800");
+        // patch(data, 0x182ad9, portrait ? "73d12800" : "ffd02800");
+
+        // anchor the bottle and hint above the board
+        // patch(data, 0x6c43a, portrait ? "e9ae0200009090" : "488b1d67ce4500");
+        // patch(data, 0x6c6ed, portrait
+            // ? "f30f107720f3410f59f3f3410f113641c746040000f0c3b8000048c4660f6ef8eb41"
+            // : "48833dabcb4500007459e86497120084c07450488b0599cb4500f30f10481cf30f5c");
+
+        // center each mode logo using the page width instead of the left margin
+        // java.nio.ByteBuffer buffer = java.nio.ByteBuffer.wrap(data).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        // int width = portrait ? 0x423758 : 0x4d0528;
+        // for (int offset : new int[]{0x267ee, 0x26902, 0x26a0c, 0x26b09, 0x26c0c, 0x26d0c, 0x26e05, 0x26f1b,
+                // 0x27015, 0x27146, 0x27246, 0x2734c, 0x2745c, 0x27552, 0x2765e, 0x27761}) {
+            // data[offset] = (byte)(portrait ? 0x10 : 0x5c);
+            // buffer.putInt(offset + 2, width - offset - 6);
+        // }
+    // }
 
     private static void patch(byte[] data, int offset, String hex) {
         for (int i = 0; i < hex.length(); i += 2) {

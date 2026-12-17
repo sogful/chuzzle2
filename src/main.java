@@ -1,5 +1,8 @@
 package com.cv.Chuzzle2;
 
+// import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
+// import android.graphics.drawable.Icon;
 import android.app.Activity;
 import android.content.Intent;
 import android.database.Cursor;
@@ -87,11 +90,32 @@ public class main extends Activity {
             this::play);
     }
 
+    // private void shortcut() {
+        // ShortcutManager shortcuts = getSystemService(ShortcutManager.class);
+        // if (shortcuts == null || !shortcuts.getDynamicShortcuts().isEmpty()) return;
+        // ShortcutInfo portrait = new ShortcutInfo.Builder(this, "portrait")
+            // .setShortLabel("portrait (experimental)")
+            // .setIcon(Icon.createWithResource(this, getApplicationInfo().icon))
+            // .setIntent(new Intent(this, main.class).setAction("com.cv.Chuzzle2.PORTRAIT"))
+            // .build();
+        // shortcuts.addDynamicShortcuts(Collections.singletonList(portrait));
+    // }
+
     private void play() {
         if (job != null) return;
         job = new Thread(() -> {
             try {
-                Intent game = runtime.prepare(this, root, "com.cv.Chuzzle2.PORTRAIT".equals(getIntent().getAction()));
+                // shortcut();
+                ShortcutManager shortcuts = getSystemService(ShortcutManager.class);
+                if (shortcuts != null && !shortcuts.getDynamicShortcuts().isEmpty()) {
+                    shortcuts.removeDynamicShortcuts(Collections.singletonList("portrait"));
+                }
+            } catch (RuntimeException error) {
+                android.util.Log.w("Chuzzle", "shortcut unavailable", error);
+            }
+            try {
+                // Intent game = runtime.prepare(this, root, "com.cv.Chuzzle2.PORTRAIT".equals(getIntent().getAction()));
+                Intent game = runtime.prepare(this, root);
                 runOnUiThread(() -> {
                     job = null;
                     if (isDestroyed() || isFinishing()) return;
