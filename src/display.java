@@ -17,7 +17,8 @@ final class display {
     static void choose(Activity activity) {
         SharedPreferences video = activity.getSharedPreferences("video", 0);
         String[] modes = {"balanced", "native"};
-        new AlertDialog.Builder(activity).setTitle("resolution on next launch")
+        new AlertDialog.Builder(activity, android.R.style.Theme_Material_Light_Dialog_Alert)
+            .setTitle("resolution on next launch")
             .setSingleChoiceItems(modes, video.getBoolean("native", false) ? 1 : 0, (dialog, index) -> {
                 video.edit().putBoolean("native", index == 1).apply();
                 dialog.dismiss();
