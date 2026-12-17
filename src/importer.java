@@ -38,13 +38,21 @@ public final class importer {
         byte[] data = Files.readAllBytes(game.toPath());
         MessageDigest hash = sha256();
         hash.update(data);
-        if (!matches(hash, "cfd5d50c379e0d805a25f40701f073545ffaf62e3cee30cad21f15ab9bd53d1c")) return;
-        File backup = new File(context.getFilesDir(), "Chuzzle2.original");
-        Files.write(backup.toPath(), data);
+        if (matches(hash, "cfd5d50c379e0d805a25f40701f073545ffaf62e3cee30cad21f15ab9bd53d1c")) {
+            Files.write(new File(context.getFilesDir(), "Chuzzle2.original").toPath(), data);
+        } else {
+            hash.update(data);
+            if (!matches(hash, "55ee3551e38c478bf3c2590b49feecb22f55bb0747e35d088be6bf34e1966b8a")) return;
+        }
         int gamepad = fullscreen + 0xa4;
         data[fullscreen] = (byte)0xe9;
         java.nio.ByteBuffer.wrap(data).order(java.nio.ByteOrder.LITTLE_ENDIAN)
             .putInt(fullscreen + 1, gamepad - fullscreen - 5);
+        // route F12 release to the game's save callback
+        String checkpoint = "4883fe7b7537488b0d48a51d004885c9742b488b01ff90f8010000eb20";
+        for (int i = 0; i < checkpoint.length(); i += 2) {
+            data[0x323afb + i / 2] = (byte)Integer.parseInt(checkpoint.substring(i, i + 2), 16);
+        }
         File stage = new File(game.getParentFile(), ".settings.tmp");
         Files.write(stage.toPath(), data);
         Files.move(stage.toPath(), game.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,

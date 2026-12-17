@@ -10,6 +10,17 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 final class touch implements Application.ActivityLifecycleCallbacks {
+    private boolean dirty;
+    private long requested;
+
+    private void save(Activity activity) {
+        if (!dirty || activity.isFinishing()) return;
+        activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_F12));
+        activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_F12));
+        requested = android.os.SystemClock.uptimeMillis();
+        dirty = false;
+    }
+
     private static Object field(Object owner, String name) throws Exception {
         Field field = owner.getClass().getDeclaredField(name);
         field.setAccessible(true);
@@ -62,6 +73,7 @@ final class touch implements Application.ActivityLifecycleCallbacks {
                                 (action == MotionEvent.ACTION_POINTER_UP && index == event.getActionIndex()))) {
                             active = -1;
                             up.invoke(server, left);
+                            dirty = true;
                         }
                     } catch (Exception error) {
                         android.util.Log.e("Chuzzle", "touch failed", error);
@@ -74,9 +86,20 @@ final class touch implements Application.ActivityLifecycleCallbacks {
         }
     }
 
-    @Override public void onActivityCreated(Activity activity, Bundle state) {}
+    @Override public void onActivityCreated(Activity activity, Bundle state) {
+        if (!activity.getClass().getName().equals("com.winlator.XServerDisplayActivity")) return;
+        activity.getWindow().getDecorView().getViewTreeObserver().addOnWindowFocusChangeListener(focused -> {
+            if (!focused) save(activity);
+        });
+    }
     @Override public void onActivityStarted(Activity activity) {}
-    @Override public void onActivityPaused(Activity activity) {}
+    @Override public void onActivityPaused(Activity activity) {
+        if (!activity.getClass().getName().equals("com.winlator.XServerDisplayActivity")) return;
+        save(activity);
+        // the guest is suspended as soon as this callback returns
+        long remaining = requested + 160 - android.os.SystemClock.uptimeMillis();
+        if (remaining > 0) android.os.SystemClock.sleep(remaining);
+    }
     @Override public void onActivityStopped(Activity activity) {}
     @Override public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
     @Override public void onActivityDestroyed(Activity activity) {}
