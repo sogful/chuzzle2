@@ -1,6 +1,8 @@
 package com.cv.Chuzzle2;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.view.KeyEvent;
 import android.app.Application;
 import android.os.Bundle;
 import android.view.MotionEvent;
@@ -15,6 +17,15 @@ final class touch implements Application.ActivityLifecycleCallbacks {
         return field.get(owner);
     }
 
+    private static void exit(Activity activity) {
+        int alt = KeyEvent.KEYCODE_ALT_LEFT;
+        int close = KeyEvent.KEYCODE_F4;
+        activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, alt));
+        activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, close));
+        activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, close));
+        activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, alt));
+    }
+
     @Override public void onActivityResumed(Activity activity) {
         if (!activity.getClass().getName().equals("com.winlator.XServerDisplayActivity")) return;
         try {
@@ -26,6 +37,17 @@ final class touch implements Application.ActivityLifecycleCallbacks {
             Method move = server.getClass().getMethod("injectPointerMove", int.class, int.class);
             Method down = server.getClass().getMethod("injectPointerButtonPress", button);
             Method up = server.getClass().getMethod("injectPointerButtonRelease", button);
+            pad.setFocusableInTouchMode(true);
+            pad.requestFocus();
+            pad.setOnKeyListener((view, code, event) -> {
+                if (code != KeyEvent.KEYCODE_BACK) return false;
+                if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
+                    new AlertDialog.Builder(activity).setMessage("exit the game?")
+                        .setNegativeButton("resume", null)
+                        .setPositiveButton("exit", (dialog, which) -> view.post(() -> exit(activity))).show();
+                }
+                return true;
+            });
             pad.setOnTouchListener(new View.OnTouchListener() {
                 int active = -1;
 
