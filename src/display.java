@@ -1,7 +1,5 @@
 package com.cv.Chuzzle2;
 
-import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Point;
@@ -14,25 +12,13 @@ import java.nio.file.StandardCopyOption;
 import java.util.regex.Pattern;
 
 final class display {
-    static void choose(Activity activity) {
-        SharedPreferences video = activity.getSharedPreferences("video", 0);
-        String[] modes = {"balanced", "native"};
-        new AlertDialog.Builder(activity, android.R.style.Theme_Material_Light_Dialog_Alert)
-            .setTitle("resolution on next launch")
-            .setSingleChoiceItems(modes, video.getBoolean("native", false) ? 1 : 0, (dialog, index) -> {
-                video.edit().putBoolean("native", index == 1).apply();
-                dialog.dismiss();
-            }).setNegativeButton("cancel", null).show();
-    }
-
     static String size(Context context, boolean mali) {
         Point pixels = new Point();
         context.getSystemService(WindowManager.class).getDefaultDisplay().getRealSize(pixels);
         int width = Math.max(pixels.x, pixels.y);
         int height = Math.min(pixels.x, pixels.y);
         SharedPreferences video = context.getSharedPreferences("video", 0);
-        int limit = video.getBoolean("fallback2", false) ? 360
-            : video.getBoolean("native", false) ? height : mali ? 648 : 720;
+        int limit = video.getBoolean("fallback2", false) ? 360 : mali ? 648 : 720;
         int target = Math.min(height, limit);
         int scaled = Math.round(width * (float)target / height);
         return (scaled + (scaled & 1)) + "x" + target;

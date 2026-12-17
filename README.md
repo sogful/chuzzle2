@@ -3,7 +3,9 @@
 </p>
 <h1 align="center">PChuzzle 2!</h1>
 
-a shim of the windows version of chuzzle 2 for android (arm64)! select the folder containing `Chuzzle2.exe` or the `SetupChuzzle2.exe` installer from [bmt micro](http://www.raptisoft.com/buychuzzle2).
+a shim of the windows version of chuzzle 2 for android (arm64)! select the folder containing `Chuzzle2.exe` or the `SetupChuzzle2.exe` installer from [bmt micro](http://www.raptisoft.com/buychuzzle2). the steam version contains drm so it's unfortunately not supported for now.
+
+the android back button sends Escape to the game. use quit on the title screen to save and exit.
 
 before uninstalling the shim, make sure to back up `/Android/media/com.cv.Chuzzle2/Chuzzle2/` to keep your save file.
 

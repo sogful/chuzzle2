@@ -1,7 +1,6 @@
 package com.cv.Chuzzle2;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.view.KeyEvent;
 import android.app.Application;
 import android.os.Bundle;
@@ -15,15 +14,6 @@ final class touch implements Application.ActivityLifecycleCallbacks {
         Field field = owner.getClass().getDeclaredField(name);
         field.setAccessible(true);
         return field.get(owner);
-    }
-
-    private static void exit(Activity activity) {
-        int alt = KeyEvent.KEYCODE_ALT_LEFT;
-        int close = KeyEvent.KEYCODE_F4;
-        activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, alt));
-        activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, close));
-        activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, close));
-        activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, alt));
     }
 
     @Override public void onActivityResumed(Activity activity) {
@@ -48,11 +38,8 @@ final class touch implements Application.ActivityLifecycleCallbacks {
             pad.requestFocus();
             pad.setOnKeyListener((view, code, event) -> {
                 if (code != KeyEvent.KEYCODE_BACK) return false;
-                if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
-                    new AlertDialog.Builder(activity).setMessage("exit the game?")
-                        .setNeutralButton("resolution", (dialog, which) -> display.choose(activity))
-                        .setNegativeButton("resume", null)
-                        .setPositiveButton("exit", (dialog, which) -> view.post(() -> exit(activity))).show();
+                if (event.getRepeatCount() == 0) {
+                    activity.dispatchKeyEvent(new KeyEvent(event.getAction(), KeyEvent.KEYCODE_ESCAPE));
                 }
                 return true;
             });
