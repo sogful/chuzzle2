@@ -42,7 +42,15 @@ public class main extends Activity {
                 break;
             }
         }
-        display(getIntent().hasExtra("start_path") ? runtime.result(this) : null);
+        if (getIntent().hasExtra("start_path")) {
+            String error = runtime.result(this);
+            if (error == null) finishAndRemoveTask();
+            else display(error);
+        } else if (ready()) {
+            play();
+        } else {
+            display(null);
+        }
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {
@@ -64,11 +72,14 @@ public class main extends Activity {
         }
     }
 
+    private boolean ready() {
+        return root != null && new File(root, "game/Chuzzle2.exe").isFile();
+    }
+
     private void display(String message) {
-        boolean ready = root != null && new File(root, "game/Chuzzle2.exe").isFile();
         if (job != null) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        appearance.show(this, root == null ? "media storage unavailable" : message, ready,
+        appearance.show(this, root == null ? "media storage unavailable" : message, ready(),
             job != null || root == null,
             () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1),
@@ -83,10 +94,10 @@ public class main extends Activity {
                 Intent game = runtime.prepare(this, root);
                 runOnUiThread(() -> {
                     job = null;
-                    if (isDestroyed()) return;
-                    display(null);
+                    if (isDestroyed() || isFinishing()) return;
                     getApplication().registerActivityLifecycleCallbacks(new touch());
                     startActivity(game);
+                    finish();
                 });
             } catch (Exception error) {
                 android.util.Log.e("Chuzzle", "startup failed", error);
@@ -96,7 +107,8 @@ public class main extends Activity {
                 });
             }
         });
-        display("preparing game");
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        setContentView(new View(this));
         job.start();
     }
 
@@ -163,7 +175,9 @@ public class main extends Activity {
             String resulttext = message;
             runOnUiThread(() -> {
                 job = null;
-                display(resulttext);
+                if (isDestroyed() || isFinishing()) return;
+                if (resulttext == null) play();
+                else display(resulttext);
             });
         });
         display("copying and checking game files");

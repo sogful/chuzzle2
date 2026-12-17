@@ -27,7 +27,6 @@ public final class appearance {
             settings.setJavaScriptEnabled(true);
             FrameLayout frame = new FrameLayout(activity);
             frame.setBackgroundColor(0xff050177);
-            frame.setFitsSystemWindows(true);
             frame.addView(page);
             activity.setContentView(frame);
         }
