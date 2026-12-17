@@ -3,22 +3,21 @@
 </p>
 <h1 align="center">PChuzzle 2!</h1>
 
-play the Windows version of Chuzzle 2 on an arm64 Android device. install the apk and select your copy of `SetupChuzzle2.exe` or the folder containing `Chuzzle2.exe`. the importer checks and copies the files once. the game needs no separate Winlator installation.
+a shim of the windows version of chuzzle 2 for android (arm64)! select the folder containing `Chuzzle2.exe` or the `SetupChuzzle2.exe` installer from [bmt micro](http://www.raptisoft.com/buychuzzle2).
 
-the importer supports the standalone Windows build 1183. back up `/Android/media/com.cv.Chuzzle2/Chuzzle2/` before uninstalling.
+before uninstalling the shim, make sure to back up `/Android/media/com.cv.Chuzzle2/Chuzzle2/` to keep your save file.
 
 ## building
+on windows, install:
+- python (with pip)
+- jdk 17
+- android sdk with platform 36 & build tools 36.1.0<br>
+<sup>(set `ANDROID_HOME` if the sdk is outside the default location)</sup>
 
-on Windows, install Python with pip, JDK 17 and the Android SDK with platform 36 and build tools 36.1.0. set `ANDROID_HOME` if the sdk is outside its default location.
-
+then:
 ```powershell
 python build.py
 ```
+<sup>(this downloads [winlator 11.3](https://github.com/brunodev85/winlator/releases/tag/v11.3.0), [apktool 2.11.1](https://github.com/iBotPeaches/Apktool/releases/tag/v2.11.1) & debian packages, also installs zstandard & zig if needed)</sup>
 
-the first build downloads [Winlator 11.3](https://github.com/brunodev85/winlator/releases/tag/v11.3.0) and [Apktool 2.11.1](https://github.com/iBotPeaches/Apktool/releases/tag/v2.11.1), checks both downloads and installs zstandard locally if needed. install `build/chuzzle2.apk`. keep `build/debug.jks` for future updates.
-
-to generate a catalog for a different non-solid NSIS Deflate release, put 7-Zip on PATH and run `python tools/catalog.py "path\to\SetupChuzzle2.exe" "path\to\Chuzzle2"` before building.
-
-## compatibility
-
-on the Redmi Note 15 with Mali-G57, Vulkan device loss can interrupt the menu or level transition.
+the output will be in `/build/chuzzle2.apk`!
