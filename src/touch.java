@@ -88,6 +88,9 @@ final class touch implements Application.ActivityLifecycleCallbacks {
 
     @Override public void onActivityCreated(Activity activity, Bundle state) {
         if (!activity.getClass().getName().equals("com.winlator.XServerDisplayActivity")) return;
+        if (activity.getIntent().getBooleanExtra("portrait", false)) {
+            activity.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
+        }
         activity.getWindow().getDecorView().getViewTreeObserver().addOnWindowFocusChangeListener(focused -> {
             if (!focused) save(activity);
         });

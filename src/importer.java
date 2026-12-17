@@ -31,32 +31,52 @@ public final class importer {
         extract(catalog, emptydir, null, files);
     }
 
-    static void settings(android.content.Context context, File media) throws IOException {
+    static boolean settings(android.content.Context context, File media, boolean portrait) throws IOException {
         File game = new File(media, "game/Chuzzle2.exe");
-        if (game.length() != 5286400) return;
+        if (game.length() != 5286400) return false;
         int fullscreen = 0x1d654a;
         byte[] data = Files.readAllBytes(game.toPath());
-        MessageDigest hash = sha256();
-        hash.update(data);
-        if (matches(hash, "cfd5d50c379e0d805a25f40701f073545ffaf62e3cee30cad21f15ab9bd53d1c")) {
+        String current = digest(data);
+        String vertical = "7e854225103161cd2439d4456bbf6f1f0813695d9feef23c781d0c0fbaa4a0c1";
+        String horizontal = "c7489b7cdc22602d01d880abad46d865d318511d828710ca14797fba8f288c16";
+        String target = portrait ? vertical : horizontal;
+        if (current.equals(target)) return portrait;
+        if (current.equals("cfd5d50c379e0d805a25f40701f073545ffaf62e3cee30cad21f15ab9bd53d1c")) {
             Files.write(new File(context.getFilesDir(), "Chuzzle2.original").toPath(), data);
-        } else {
-            hash.update(data);
-            if (!matches(hash, "55ee3551e38c478bf3c2590b49feecb22f55bb0747e35d088be6bf34e1966b8a")) return;
+        } else if (!current.equals("55ee3551e38c478bf3c2590b49feecb22f55bb0747e35d088be6bf34e1966b8a")
+                && !current.equals(vertical) && !current.equals(horizontal)) {
+            return false;
         }
         int gamepad = fullscreen + 0xa4;
         data[fullscreen] = (byte)0xe9;
         java.nio.ByteBuffer.wrap(data).order(java.nio.ByteOrder.LITTLE_ENDIAN)
             .putInt(fullscreen + 1, gamepad - fullscreen - 5);
         // route F12 release to the game's save callback
-        String checkpoint = "4883fe7b7537488b0d48a51d004885c9742b488b01ff90f8010000eb20";
-        for (int i = 0; i < checkpoint.length(); i += 2) {
-            data[0x323afb + i / 2] = (byte)Integer.parseInt(checkpoint.substring(i, i + 2), 16);
-        }
+        patch(data, 0x323afb, "4883fe7b7537488b0d48a51d004885c9742b488b01ff90f8010000eb20");
+        // virtual height, title button radius and spacing, board height
+        patch(data, 0x1d959d, portrait ? "bba12400" : "73272500");
+        patch(data, 0x1d95c2, portrait ? "f00a0000" : "20030000");
+        patch(data, 0x2d1420, portrait ? "a0b11400" : "e00d1400");
+        patch(data, 0x2d1444, portrait ? "580e1400" : "f4e11300");
+        patch(data, 0x182ec9, portrait ? "f30f10059bcd28009090909090" : "f30f104124f30f5c057af32800");
+        if (!digest(data).equals(target)) throw new IOException("unexpected game layout");
         File stage = new File(game.getParentFile(), ".settings.tmp");
         Files.write(stage.toPath(), data);
         Files.move(stage.toPath(), game.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
             java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        return portrait;
+    }
+
+    private static void patch(byte[] data, int offset, String hex) {
+        for (int i = 0; i < hex.length(); i += 2) {
+            data[offset + i / 2] = (byte)Integer.parseInt(hex.substring(i, i + 2), 16);
+        }
+    }
+
+    private static String digest(byte[] data) {
+        MessageDigest hash = sha256();
+        hash.update(data);
+        return hex(hash);
     }
 
     static void sky(android.content.Context context, File media) throws IOException {
@@ -85,12 +105,16 @@ public final class importer {
     }
 
     private static boolean matches(MessageDigest hash, String expected) {
+        return expected.equals(hex(hash));
+    }
+
+    private static String hex(MessageDigest hash) {
         StringBuilder hex = new StringBuilder(64);
         for (byte value : hash.digest()) {
             hex.append(Character.forDigit((value >> 4) & 15, 16));
             hex.append(Character.forDigit(value & 15, 16));
         }
-        return expected.contentEquals(hex);
+        return hex.toString();
     }
 
     /*//////////////////////////////////////////////////////////////////////*/

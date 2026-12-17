@@ -91,7 +91,7 @@ public class main extends Activity {
         if (job != null) return;
         job = new Thread(() -> {
             try {
-                Intent game = runtime.prepare(this, root);
+                Intent game = runtime.prepare(this, root, "com.cv.Chuzzle2.PORTRAIT".equals(getIntent().getAction()));
                 runOnUiThread(() -> {
                     job = null;
                     if (isDestroyed() || isFinishing()) return;

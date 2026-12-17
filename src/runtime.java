@@ -88,7 +88,7 @@ final class runtime {
         return new JSONObject(new String(Files.readAllBytes(file.toPath()), "UTF-8"));
     }
 
-    static synchronized Intent prepare(Context context, File media) throws Exception {
+    static synchronized Intent prepare(Context context, File media, boolean vertical) throws Exception {
         for (String[] alias : new String[][]{{"fs", "files"}, {"ca", "cache"}, {"stor", "storage"}}) {
             File link = new File(context.getDataDir(), alias[0]);
             if (!Files.isSymbolicLink(link.toPath())) Os.symlink(alias[1], link.getAbsolutePath());
@@ -140,7 +140,8 @@ final class runtime {
         JSONObject profile = read(path);
         profile.put("id", 1).put("name", "Chuzzle 2").put("drives", "D:" + media.getAbsolutePath());
         String size = graphics.optString("size", display.size(context, mali));
-        importer.settings(context, media);
+        boolean portrait = importer.settings(context, media, vertical);
+        if (portrait) size = "648x1436";
         importer.sky(context, media);
         display.configure(new File(media, "Chuzzle2"), size);
         profile.put("screenSize", size);
@@ -163,6 +164,7 @@ final class runtime {
         if (!Files.isSymbolicLink(link.toPath())) Os.symlink(saves.getPath(), link.getPath());
         if (!Files.isSameFile(link.toPath(), saves.toPath())) throw new IOException("check save directory");
         return new Intent(context, type("XServerDisplayActivity"))
+            .putExtra("portrait", portrait)
             .putExtra("container_id", 1)
             .putExtra("exec_path", new File(media, "game/Chuzzle2.exe").getAbsolutePath());
     }
