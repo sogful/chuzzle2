@@ -31,6 +31,26 @@ public final class importer {
         extract(catalog, emptydir, null, files);
     }
 
+    static void settings(android.content.Context context, File media) throws IOException {
+        File game = new File(media, "game/Chuzzle2.exe");
+        if (game.length() != 5286400) return;
+        int fullscreen = 0x1d654a;
+        byte[] data = Files.readAllBytes(game.toPath());
+        MessageDigest hash = sha256();
+        hash.update(data);
+        if (!matches(hash, "cfd5d50c379e0d805a25f40701f073545ffaf62e3cee30cad21f15ab9bd53d1c")) return;
+        File backup = new File(context.getFilesDir(), "Chuzzle2.original");
+        Files.write(backup.toPath(), data);
+        int gamepad = fullscreen + 0xa4;
+        data[fullscreen] = (byte)0xe9;
+        java.nio.ByteBuffer.wrap(data).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            .putInt(fullscreen + 1, gamepad - fullscreen - 5);
+        File stage = new File(game.getParentFile(), ".settings.tmp");
+        Files.write(stage.toPath(), data);
+        Files.move(stage.toPath(), game.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
+
     static void sky(android.content.Context context, File media) throws IOException {
         File file = new File(media, "game/shaders/starrynight.shader");
         if (!file.isFile() || file.length() != 3746) return;

@@ -140,6 +140,7 @@ final class runtime {
         JSONObject profile = read(path);
         profile.put("id", 1).put("name", "Chuzzle 2").put("drives", "D:" + media.getAbsolutePath());
         String size = graphics.optString("size", display.size(context, mali));
+        importer.settings(context, media);
         importer.sky(context, media);
         display.configure(new File(media, "Chuzzle2"), size);
         profile.put("screenSize", size);
