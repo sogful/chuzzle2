@@ -23,7 +23,7 @@ public final class importer {
     }
 
     public static void install(InputStream setup, InputStream catalog, File game) throws IOException {
-        if (setup == null) throw new IOException("could not open installer");
+        if (setup == null) throw new IOException("Could not open installer");
         extract(catalog, game, new archive(setup), null);
     }
 
@@ -48,7 +48,7 @@ public final class importer {
                 || current.equals("7e854225103161cd2439d4456bbf6f1f0813695d9feef23c781d0c0fbaa4a0c1")) {
             data = Files.readAllBytes(new File(context.getFilesDir(), "Chuzzle2.original").toPath());
             if (!digest(data).equals("cfd5d50c379e0d805a25f40701f073545ffaf62e3cee30cad21f15ab9bd53d1c")) {
-                throw new IOException("check the original game files");
+                throw new IOException("Check the original game files");
             }
         } else if (!current.equals("55ee3551e38c478bf3c2590b49feecb22f55bb0747e35d088be6bf34e1966b8a")) {
             return;
@@ -66,7 +66,7 @@ public final class importer {
         // patch(data, 0x2d1444, portrait ? "580e1400" : "f4e11300");
         // patch(data, 0x182ec9, portrait ? "f30f10059bcd28009090909090" : "f30f104124f30f5c057af32800");
         // layout(data, portrait);
-        if (!digest(data).equals(target)) throw new IOException("unexpected game layout");
+        if (!digest(data).equals(target)) throw new IOException("Unexpected game layout");
         File stage = new File(game.getParentFile(), ".settings.tmp");
         Files.write(stage.toPath(), data);
         Files.move(stage.toPath(), game.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
@@ -166,14 +166,14 @@ public final class importer {
 
         InputStream block(int offset, int marker, byte[] buffer) throws IOException {
             if (offset != previous) {
-                if (offset < position) throw new IOException("invalid file order");
+                if (offset < position) throw new IOException("Invalid file order");
                 while (position < offset) {
                     int count = Math.min(buffer.length, offset - position);
                     input.readFully(buffer, 0, count);
                     position += count;
                 }
                 if (Integer.reverseBytes(input.readInt()) != marker) {
-                    throw new IOException("unsupported or damaged installer");
+                    throw new IOException("Unsupported or damaged installer");
                 }
                 packed = new byte[marker & Integer.MAX_VALUE];
                 input.readFully(packed);
@@ -185,9 +185,9 @@ public final class importer {
 
         void finish(String expected, byte[] buffer) throws IOException {
             while (input.read(buffer) != -1) {
-                if (Thread.currentThread().isInterrupted()) throw new IOException("import cancelled");
+                if (Thread.currentThread().isInterrupted()) throw new IOException("Import cancelled");
             }
-            if (!matches(hash, expected)) throw new IOException("installer checksum mismatch");
+            if (!matches(hash, expected)) throw new IOException("Installer checksum mismatch");
         }
     }
 
@@ -198,7 +198,7 @@ public final class importer {
     }
 
     private static synchronized void extract(InputStream catalog, File dir, archive setup, source files) throws IOException {
-        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot create game folder");
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Cannot create game folder");
         File pending = new File(dir, ".importing");
         if (!pending.isFile()) {
             String[] contents = dir.list();
@@ -212,22 +212,22 @@ public final class importer {
         String line;
         int count = 0;
         while ((line = reader.readLine()) != null) {
-            if (Thread.currentThread().isInterrupted()) throw new IOException("import cancelled");
+            if (Thread.currentThread().isInterrupted()) throw new IOException("Import cancelled");
             String[] item = line.split("\t", 5);
-            if (item.length != 5) throw new IOException("invalid game catalog");
+            if (item.length != 5) throw new IOException("Invalid game catalog");
             int offset = Integer.parseInt(item[0]);
             int marker = Integer.parseInt(item[1]);
             int size = Integer.parseInt(item[2]);
             String name = item[4];
             File dest = new File(dir, name);
             if (!dest.getCanonicalPath().startsWith(dir.getCanonicalPath() + File.separator)) {
-                throw new IOException("invalid game path");
+                throw new IOException("Invalid game path");
             }
             File parent = dest.getParentFile();
-            if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("cannot create " + name);
+            if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Cannot create " + name);
             Inflater decoder = setup != null && marker < 0 ? new Inflater(true) : null;
             try (InputStream raw = setup == null ? files.open(name) : setup.block(offset, marker, buffer)) {
-                if (raw == null) throw new IOException("missing " + name);
+                if (raw == null) throw new IOException("Missing " + name);
                 InputStream data = decoder == null ? raw : new InflaterInputStream(raw, decoder, buffer.length);
                 write(data, dest, size, item[3], buffer);
             } finally {
@@ -235,7 +235,7 @@ public final class importer {
             }
             count++;
         }
-        if (count == 0) throw new IOException("empty game catalog");
+        if (count == 0) throw new IOException("Empty game catalog");
         if (setup != null) setup.finish(expected, buffer);
         Files.delete(pending.toPath());
     }
@@ -246,14 +246,14 @@ public final class importer {
         try (FileOutputStream out = new FileOutputStream(dest)) {
             int n;
             while ((n = data.read(buffer)) != -1) {
-                if (n > size) throw new IOException("unexpected file size for " + dest.getName());
+                if (n > size) throw new IOException("Unexpected file size for " + dest.getName());
                 out.write(buffer, 0, n);
                 hash.update(buffer, 0, n);
                 size -= n;
             }
         }
         if (size != 0 || !matches(hash, expected)) {
-            throw new IOException("unsupported or damaged file " + dest.getName());
+            throw new IOException("Unsupported or damaged file " + dest.getName());
         }
     }
 }

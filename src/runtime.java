@@ -31,7 +31,7 @@ final class runtime {
             while ((line = lines.readLine()) != null) {
                 if (line.contains("VK_ERROR_DEVICE_LOST")) {
                     context.getSharedPreferences("video", 0).edit().putBoolean("fallback2", true).apply();
-                    return "the graphics driver stopped. tap play to try software rendering";
+                    return "The graphics driver stopped. Tap Retry to try software rendering.";
                 }
             }
         } catch (IOException error) {
@@ -46,7 +46,7 @@ final class runtime {
         boolean ok = (boolean)call(type("core.TarCompressorUtils"), "extract",
             new Class[]{format, Context.class, String.class, File.class},
             format.getField("ZSTD").get(null), context, name, target);
-        if (!ok) throw new IOException("could not unpack " + name);
+        if (!ok) throw new IOException("Could not unpack " + name);
     }
 
     private static String queue(Context context) throws Exception {
@@ -106,7 +106,7 @@ final class runtime {
             if (root.exists()) {
                 File previous = new File(root, "home/xuser-1/.wine/drive_c/users/xuser/AppData/Roaming/Chuzzle2");
                 if (previous.exists() && !Files.isSymbolicLink(previous.toPath()))
-                    throw new IOException("back up the old save directory before upgrading");
+                    throw new IOException("Back up the old save directory before upgrading");
                 Files.move(root.toPath(), new File(context.getCacheDir(), "old-runtime").toPath());
             }
             Files.move(stage.toPath(), root.toPath());
@@ -163,7 +163,7 @@ final class runtime {
         Files.createDirectories(saves.toPath());
         File link = new File(root, "home/xuser-1/.wine/drive_c/users/xuser/AppData/Roaming/Chuzzle2");
         if (!Files.isSymbolicLink(link.toPath())) Os.symlink(saves.getPath(), link.getPath());
-        if (!Files.isSameFile(link.toPath(), saves.toPath())) throw new IOException("check save directory");
+        if (!Files.isSameFile(link.toPath(), saves.toPath())) throw new IOException("Check save directory");
         return new Intent(context, type("XServerDisplayActivity"))
             // .putExtra("portrait", portrait)
             .putExtra("container_id", 1)

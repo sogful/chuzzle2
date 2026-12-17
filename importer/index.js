@@ -4,7 +4,8 @@ const busy = state.has("busy");
 const statusline = document.querySelector(".status");
 
 statusline.textContent = state.get("status") ||
-    (busy ? "preparing game files" : ready ? "" : "choose SetupChuzzle2.exe or the folder containing Chuzzle2.exe");
+    (busy ? "Preparing game files" : ready ? "" : "Choose SetupChuzzle2.exe or the folder containing Chuzzle2.exe.");
+statusline.classList.toggle("loading", busy);
 statusline.hidden = !statusline.textContent;
 document.querySelector(".setup").hidden = ready || busy;
 document.querySelector(".folder").hidden = ready || busy;

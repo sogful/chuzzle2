@@ -85,6 +85,14 @@ main {
     white-space: pre-line; text-wrap: balance;
     text-shadow: 0 0.1em 0 #000;
 }
+.status.loading::after {
+    content: "..."; display: inline-block;
+    vertical-align: bottom; animation: dots 1.2s steps(4, end) infinite;
+}
+@keyframes dots {
+    from {clip-path: inset(0 100% 0 0)}
+    to {clip-path: inset(0 -33.333% 0 0)}
+}
 a {
     width: 100%; border-radius: 0.25em;
     min-height: 44px; box-sizing: border-box;

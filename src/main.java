@@ -78,10 +78,22 @@ public class main extends Activity {
         return root != null && importer.ready(new File(root, "game"));
     }
 
+    private String detail(Exception error) {
+        if (error instanceof SecurityException || error instanceof java.nio.file.AccessDeniedException) {
+            return "Access denied. Check the selected files and try again.";
+        }
+        if (error instanceof java.nio.file.FileSystemException) {
+            return "Could not save the game files. Check available storage and try again.";
+        }
+        String message = error.getMessage();
+        if (message == null || message.isEmpty()) return "Please try again.";
+        return Character.toUpperCase(message.charAt(0)) + message.substring(1);
+    }
+
     private void display(String message) {
         if (job != null) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        appearance.show(this, root == null ? "media storage unavailable" : message, ready(),
+        appearance.show(this, root == null ? "Media storage unavailable." : message, ready(),
             job != null || root == null,
             () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1),
@@ -126,7 +138,7 @@ public class main extends Activity {
                 android.util.Log.e("Chuzzle", "startup failed", error);
                 runOnUiThread(() -> {
                     job = null;
-                    if (!isDestroyed()) display("could not start game. " + error);
+                    if (!isDestroyed()) display("Could not start the game. " + detail(error));
                 });
             }
         });
@@ -155,7 +167,7 @@ public class main extends Activity {
                 Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(base, parent);
                 String[] fields = {Document.COLUMN_DISPLAY_NAME, Document.COLUMN_DOCUMENT_ID};
                 try (Cursor cursor = getContentResolver().query(children, fields, null, null, null)) {
-                    if (cursor == null) throw new IOException("cannot list folder");
+                    if (cursor == null) throw new IOException("Cannot list folder");
                     while (cursor.moveToNext()) {
                         String name = cursor.getString(0);
                         if (name != null && !name.contains("/"))
@@ -163,7 +175,7 @@ public class main extends Activity {
                     }
                 }
             }
-            if (!ids.containsKey(path)) throw new IOException("missing " + path);
+            if (!ids.containsKey(path)) throw new IOException("Missing " + path);
             return ids.get(path);
         }
 
@@ -190,7 +202,7 @@ public class main extends Activity {
                     importer.folder(catalog, game, new tree(uri));
                 }
             } catch (Exception error) {
-                message = "import failed. " + error.getMessage();
+                message = "Import failed. " + detail(error);
                 android.util.Log.e("Chuzzle", "import failed", error);
             }
             String resulttext = message;
@@ -201,7 +213,7 @@ public class main extends Activity {
                 else display(resulttext);
             });
         });
-        display("copying and checking game files");
+        display("Copying and checking game files");
         job.start();
     }
 
