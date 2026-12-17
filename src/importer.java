@@ -1,34 +1,31 @@
 package com.cv.Chuzzle2;
 
-import java.io.BufferedInputStream;
-import java.io.BufferedReader;
-import java.io.ByteArrayInputStream;
-import java.io.DataInputStream;
+import java.io.EOFException;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.zip.Inflater;
-import java.util.zip.InflaterInputStream;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 
 public final class importer {
     public interface source {
+        Collection<String> paths() throws IOException;
         InputStream open(String path) throws IOException;
     }
 
-    public static void install(InputStream setup, InputStream catalog, File game) throws IOException {
+    public static void install(InputStream setup, File game) throws IOException {
         if (setup == null) throw new IOException("Could not open installer");
-        extract(catalog, game, new archive(setup), null);
-    }
-
-    public static void folder(InputStream catalog, File game, source files) throws IOException {
-        extract(catalog, game, null, files);
+        try {
+            extract(game, new installer(setup));
+        } catch (EOFException | java.util.zip.ZipException error) {
+            throw new IOException("Could not read this installer. Try selecting the installed game folder", error);
+        }
     }
 
     static void settings(android.content.Context context, File media) throws IOException {
@@ -153,51 +150,38 @@ public final class importer {
 
     /*//////////////////////////////////////////////////////////////////////*/
 
-    private static final class archive {
-        final MessageDigest hash = sha256();
-        final DataInputStream input;
-        int position;
-        int previous = -1;
-        byte[] packed;
-
-        archive(InputStream setup) {
-            input = new DataInputStream(new DigestInputStream(new BufferedInputStream(setup, 65536), hash));
-        }
-
-        InputStream block(int offset, int marker, byte[] buffer) throws IOException {
-            if (offset != previous) {
-                if (offset < position) throw new IOException("Invalid file order");
-                while (position < offset) {
-                    int count = Math.min(buffer.length, offset - position);
-                    input.readFully(buffer, 0, count);
-                    position += count;
-                }
-                if (Integer.reverseBytes(input.readInt()) != marker) {
-                    throw new IOException("Unsupported or damaged installer");
-                }
-                packed = new byte[marker & Integer.MAX_VALUE];
-                input.readFully(packed);
-                position += packed.length + 4;
-                previous = offset;
-            }
-            return new ByteArrayInputStream(packed);
-        }
-
-        void finish(String expected, byte[] buffer) throws IOException {
-            while (input.read(buffer) != -1) {
-                if (Thread.currentThread().isInterrupted()) throw new IOException("Import cancelled");
-            }
-            if (!matches(hash, expected)) throw new IOException("Installer checksum mismatch");
-        }
-    }
-
-    /*//////////////////////////////////////////////////////////////////////*/
-
     static boolean ready(File dir) {
         return new File(dir, "Chuzzle2.exe").isFile() && !new File(dir, ".importing").exists();
     }
 
-    private static synchronized void extract(InputStream catalog, File dir, archive setup, source files) throws IOException {
+    static boolean assetdir(String name) {
+        return name.matches("(?i)ads|data|images|music|shaders|sounds");
+    }
+
+    static boolean gamefile(String name) {
+        return name.equalsIgnoreCase("Chuzzle2.exe") || name.matches("(?i).+\\.(dll|cfg|ini|pak|bundle)");
+    }
+
+    static void validate(String name) throws IOException {
+        if (name.isEmpty() || name.equals(".") || name.equals("..") || name.equalsIgnoreCase(".importing")
+                || !name.matches("[^\\p{Cntrl}:/\\\\]+")) throw new IOException("Invalid game path");
+    }
+
+    static synchronized void extract(File dir, source files) throws IOException {
+        Collection<String> paths = files.paths();
+        Set<String> names = new HashSet<>();
+        boolean images = false;
+        boolean data = false;
+        for (String path : paths) {
+            for (String part : path.split("/", -1)) validate(part);
+            String key = path.toLowerCase(Locale.ROOT);
+            if (!names.add(key)) throw new IOException("Duplicate game file");
+            images |= key.startsWith("images/");
+            data |= key.startsWith("data/");
+        }
+        if (!names.contains("chuzzle2.exe") || !data || !images) {
+            throw new IOException("Choose the Chuzzle 2 installer or a folder with Chuzzle2.exe, data and images");
+        }
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Cannot create game folder");
         File pending = new File(dir, ".importing");
         if (!pending.isFile()) {
@@ -206,54 +190,33 @@ public final class importer {
                 throw new IOException("The game folder is already in use.");
             }
         }
-        BufferedReader reader = new BufferedReader(new InputStreamReader(catalog, StandardCharsets.UTF_8));
-        String expected = reader.readLine();
         byte[] buffer = new byte[65536];
-        String line;
-        int count = 0;
-        while ((line = reader.readLine()) != null) {
-            if (Thread.currentThread().isInterrupted()) throw new IOException("Import cancelled");
-            String[] item = line.split("\t", 5);
-            if (item.length != 5) throw new IOException("Invalid game catalog");
-            int offset = Integer.parseInt(item[0]);
-            int marker = Integer.parseInt(item[1]);
-            int size = Integer.parseInt(item[2]);
-            String name = item[4];
-            File dest = new File(dir, name);
-            if (!dest.getCanonicalPath().startsWith(dir.getCanonicalPath() + File.separator)) {
-                throw new IOException("Invalid game path");
-            }
+        long remaining = 1073741824L;
+        String base = dir.getCanonicalPath() + File.separator;
+        for (String path : paths) {
+            boolean executable = path.equalsIgnoreCase("Chuzzle2.exe");
+            File dest = new File(dir, executable ? "Chuzzle2.exe" : path);
+            if (!dest.getCanonicalPath().startsWith(base)) throw new IOException("Invalid game path");
             File parent = dest.getParentFile();
-            if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Cannot create " + name);
-            Inflater decoder = setup != null && marker < 0 ? new Inflater(true) : null;
-            try (InputStream raw = setup == null ? files.open(name) : setup.block(offset, marker, buffer)) {
-                if (raw == null) throw new IOException("Missing " + name);
-                InputStream data = decoder == null ? raw : new InflaterInputStream(raw, decoder, buffer.length);
-                write(data, dest, size, item[3], buffer);
-            } finally {
-                if (decoder != null) decoder.end();
+            if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Cannot create " + path);
+            try (InputStream input = files.open(path)) {
+                if (input == null) throw new IOException("Missing " + path);
+                try (FileOutputStream out = new FileOutputStream(dest)) {
+                    if (executable) {
+                        if (input.read() != 'M' || input.read() != 'Z') throw new IOException("Invalid Chuzzle2.exe");
+                        out.write('M');
+                        out.write('Z');
+                    }
+                    int n;
+                    while ((n = input.read(buffer)) != -1) {
+                        if (Thread.currentThread().isInterrupted()) throw new IOException("Import cancelled");
+                        remaining -= n;
+                        if (remaining < 0) throw new IOException("Game files are too large");
+                        out.write(buffer, 0, n);
+                    }
+                }
             }
-            count++;
         }
-        if (count == 0) throw new IOException("Empty game catalog");
-        if (setup != null) setup.finish(expected, buffer);
         Files.delete(pending.toPath());
-    }
-
-    private static void write(InputStream data, File dest, int size, String expected, byte[] buffer)
-            throws IOException {
-        MessageDigest hash = sha256();
-        try (FileOutputStream out = new FileOutputStream(dest)) {
-            int n;
-            while ((n = data.read(buffer)) != -1) {
-                if (n > size) throw new IOException("Unexpected file size for " + dest.getName());
-                out.write(buffer, 0, n);
-                hash.update(buffer, 0, n);
-                size -= n;
-            }
-        }
-        if (size != 0 || !matches(hash, expected)) {
-            throw new IOException("Unsupported or damaged file " + dest.getName());
-        }
     }
 }

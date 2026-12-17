@@ -152,35 +152,41 @@ public class main extends Activity {
     private class tree implements importer.source {
         final Uri base;
         final Map<String, String> ids = new HashMap<>();
-        final Set<String> loaded = new HashSet<>();
+        final Set<String> visited = new HashSet<>();
 
         tree(Uri uri) {
             base = uri;
-            ids.put("", DocumentsContract.getTreeDocumentId(uri));
         }
 
-        String resolve(String path) throws IOException {
-            if (ids.containsKey(path)) return ids.get(path);
-            String dir = path.substring(0, Math.max(0, path.lastIndexOf('/')));
-            String parent = resolve(dir);
-            if (loaded.add(dir)) {
-                Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(base, parent);
-                String[] fields = {Document.COLUMN_DISPLAY_NAME, Document.COLUMN_DOCUMENT_ID};
-                try (Cursor cursor = getContentResolver().query(children, fields, null, null, null)) {
-                    if (cursor == null) throw new IOException("Cannot list folder");
-                    while (cursor.moveToNext()) {
-                        String name = cursor.getString(0);
-                        if (name != null && !name.contains("/"))
-                            ids.put(dir.isEmpty() ? name : dir + "/" + name, cursor.getString(1));
-                    }
+        public Collection<String> paths() throws IOException {
+            scan("", DocumentsContract.getTreeDocumentId(base));
+            return ids.keySet();
+        }
+
+        private void scan(String prefix, String parent) throws IOException {
+            if (!visited.add(parent) || visited.size() > 2048 || prefix.length() > 512) {
+                throw new IOException("Invalid game folder");
+            }
+            Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(base, parent);
+            String[] fields = {Document.COLUMN_DISPLAY_NAME, Document.COLUMN_DOCUMENT_ID, Document.COLUMN_MIME_TYPE};
+            Map<String, String> folders = new HashMap<>();
+            try (Cursor cursor = getContentResolver().query(children, fields, null, null, null)) {
+                if (cursor == null) throw new IOException("Cannot list folder");
+                while (cursor.moveToNext()) {
+                    String name = cursor.getString(0);
+                    if (name == null || name.startsWith(".")) continue;
+                    boolean folder = Document.MIME_TYPE_DIR.equals(cursor.getString(2));
+                    if (prefix.isEmpty() && !(folder ? importer.assetdir(name) : importer.gamefile(name))) continue;
+                    importer.validate(name);
+                    if (folder) folders.put(name, cursor.getString(1));
+                    else ids.put(prefix + name, cursor.getString(1));
                 }
             }
-            if (!ids.containsKey(path)) throw new IOException("Missing " + path);
-            return ids.get(path);
+            for (String name : folders.keySet()) scan(prefix + name + "/", folders.get(name));
         }
 
         public InputStream open(String path) throws IOException {
-            return getContentResolver().openInputStream(DocumentsContract.buildDocumentUriUsingTree(base, resolve(path)));
+            return getContentResolver().openInputStream(DocumentsContract.buildDocumentUriUsingTree(base, ids.get(path)));
         }
     }
 
@@ -192,14 +198,14 @@ public class main extends Activity {
         Uri uri = data.getData();
         job = new Thread(() -> {
             String message = null;
-            try (InputStream catalog = getAssets().open("importer/assets/static/catalog.txt")) {
+            try {
                 File game = new File(root, "game");
                 if (code == 1) {
                     try (InputStream input = getContentResolver().openInputStream(uri)) {
-                        importer.install(input, catalog, game);
+                        importer.install(input, game);
                     }
                 } else {
-                    importer.folder(catalog, game, new tree(uri));
+                    importer.extract(game, new tree(uri));
                 }
             } catch (Exception error) {
                 message = "Import failed. " + detail(error);
