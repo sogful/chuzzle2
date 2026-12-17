@@ -2,7 +2,6 @@ import os
 from pathlib import Path
 import subprocess
 import zipfile
-import shutil
 import sys
 
 root = Path(__file__).resolve().parent
@@ -29,7 +28,7 @@ try:
     import zstandard
 except ImportError:
     run(sys.executable, "-m", "pip", "install", "--target", out / "python", "zstandard==0.23.0")
-from tools import runtime, renderer
+from tools import compact, runtime, renderer
 
 software = renderer.build(out)
 
@@ -39,7 +38,7 @@ base = out / "base.apk"
 if not base.exists() or any(p.stat().st_mtime > base.stat().st_mtime for p in
                             [Path("AndroidManifest.xml"), Path("tools/runtime.py"), Path("importer/assets/images/icon.png")]):
     runtime.package(base)
-shutil.copyfile(base, out / "combined.apk")
+compact.package(base, out / "combined.apk", runtime.folder)
 with zipfile.ZipFile(out / "combined.apk", "a", compression=zipfile.ZIP_DEFLATED) as package:
     package.write(software, "assets/renderer.tzst", compress_type=zipfile.ZIP_STORED)
     package.write(out / "classes.dex", "classes2.dex")
