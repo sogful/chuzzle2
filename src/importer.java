@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -28,6 +29,23 @@ public final class importer {
 
     public static void folder(InputStream catalog, File emptydir, source files) throws IOException {
         extract(catalog, emptydir, null, files);
+    }
+
+    static void sky(android.content.Context context, File media) throws IOException {
+        File file = new File(media, "game/shaders/starrynight.shader");
+        if (!file.isFile() || file.length() != 3746) return;
+        MessageDigest hash = sha256();
+        byte[] original = Files.readAllBytes(file.toPath());
+        hash.update(original);
+        if (!matches(hash, "f1d264d6ddf40ea17d0549ae497a1b602abd41c85edd07e11e201072bf52099e")) return;
+        File backup = new File(context.getFilesDir(), "starrynight.original");
+        Files.write(backup.toPath(), original);
+        File stage = new File(file.getParentFile(), ".sky.tmp");
+        try (InputStream data = context.getAssets().open("sky.shader")) {
+            Files.copy(data, stage.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+        Files.move(stage.toPath(), file.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING);
     }
 
     private static MessageDigest sha256() {
