@@ -106,6 +106,17 @@ def display():
     :gameframe
 """
         renderer.write_text(text[:at] + guard + text[at:], encoding="utf-8")
+    material = source / "renderer/material/WindowMaterial.smali"
+    text = material.read_text(encoding="utf-8")
+    sample = "vec4 texelColor = texture(windowTexture, vUV);"
+    if sample in text:
+        text = text.replace("precision mediump float;", "precision highp float;")
+        text = text.replace("vec2 vUV;", "highp vec2 vUV;")
+        text = text.replace(sample, "vec2 sz = vec2(textureSize(windowTexture, 0)); "
+                            "vec2 p = vUV * sz - 0.5; "
+                            "vec2 f = smoothstep(vec2(0.1), vec2(0.9), fract(p)); "
+                            "vec4 texelColor = texture(windowTexture, (floor(p) + 0.5 + f) / sz);")
+        material.write_text(text, encoding="utf-8")
     output = Path("build/display.apk")
     subprocess.run(["java", "-jar", tool, "b", project, "-o", output], check=True)
     dex = folder / "classes.dex"

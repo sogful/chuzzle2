@@ -139,7 +139,9 @@ final class runtime {
         File path = new File(root, "home/xuser-1/.container");
         JSONObject profile = read(path);
         profile.put("id", 1).put("name", "Chuzzle 2").put("drives", "D:" + media.getAbsolutePath());
-        profile.put("screenSize", graphics.optString("size", mali ? "640x360" : "800x450"));
+        String size = graphics.optString("size", display.size(context, mali));
+        display.configure(new File(media, "Chuzzle2"), size);
+        profile.put("screenSize", size);
         profile.put("box64Preset", graphics.optString("cpu", "PERFORMANCE"));
         profile.put("graphicsDriver", graphics.optString("driver", "vortek,gladio"));
         profile.put("dxwrapper", graphics.optString("wrapper", "dxvk"));

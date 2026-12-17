@@ -28,6 +28,13 @@ final class touch implements Application.ActivityLifecycleCallbacks {
 
     @Override public void onActivityResumed(Activity activity) {
         if (!activity.getClass().getName().equals("com.winlator.XServerDisplayActivity")) return;
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            android.view.WindowManager.LayoutParams layout = activity.getWindow().getAttributes();
+            layout.layoutInDisplayCutoutMode = android.os.Build.VERSION.SDK_INT >= 30
+                ? android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                : android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            activity.getWindow().setAttributes(layout);
+        }
         try {
             View pad = (View)field(activity, "touchpadView");
             Object server = field(activity, "xServer");
@@ -43,6 +50,7 @@ final class touch implements Application.ActivityLifecycleCallbacks {
                 if (code != KeyEvent.KEYCODE_BACK) return false;
                 if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
                     new AlertDialog.Builder(activity).setMessage("exit the game?")
+                        .setNeutralButton("resolution", (dialog, which) -> display.choose(activity))
                         .setNegativeButton("resume", null)
                         .setPositiveButton("exit", (dialog, which) -> view.post(() -> exit(activity))).show();
                 }
