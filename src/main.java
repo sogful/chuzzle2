@@ -93,12 +93,12 @@ public class main extends Activity {
     private void display(String message) {
         if (job != null) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        appearance.show(this, root == null ? "Media storage unavailable." : message, ready(),
-            job != null || root == null,
+        appearance.show(this, root == null ? "Media storage unavailable." : message, root == null || ready(),
+            job != null,
             () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1),
             () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 2),
-            this::play);
+            root == null ? this::recreate : this::play);
     }
 
     // private void shortcut() {
