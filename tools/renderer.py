@@ -122,7 +122,7 @@ def unpack(archive, package, data, names):
 ##########################################################################
 
 
-def compile_regions(out):
+def compile_library(out, name):
     if shutil.which("clang") and shutil.which("ld.lld"):
         compiler = ["clang", "--target=aarch64-linux-gnu", "-fuse-ld=lld"]
     else:
@@ -131,8 +131,8 @@ def compile_regions(out):
             subprocess.run([sys.executable, "-m", "pip", "install", "--target", out / "python",
                             "ziglang==0.13.0"], check=True)
         compiler = [zig, "cc", "-target", "aarch64-linux-gnu"]
-    library = out / "regions.so"
-    subprocess.run([*compiler, "-nostdlib", "-shared", "-fPIC", "-O2", "src/regions.c",
+    library = out / (name + ".so")
+    subprocess.run([*compiler, "-nostdlib", "-shared", "-fPIC", "-O2", "-Wl,-Bsymbolic", f"src/{name}.c",
                     "-o", library], check=True)
     return library.read_bytes()
 
@@ -143,7 +143,7 @@ def build(out):
                                for p in (Path(__file__), Path(llvm.__file__), Path("src/regions.c"))):
         return output
     stage = output.with_suffix(".partial")
-    regions = compile_regions(out)
+    regions = compile_library(out, "regions")
     with stage.open("wb") as stream:
         with zstandard.ZstdCompressor(level=5).stream_writer(stream) as compressed:
             with tarfile.open(fileobj=compressed, mode="w|", format=tarfile.USTAR_FORMAT) as archive:

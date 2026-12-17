@@ -30,7 +30,7 @@ final class runtime {
             String line;
             while ((line = lines.readLine()) != null) {
                 if (line.contains("VK_ERROR_DEVICE_LOST")) {
-                    context.getSharedPreferences("video", 0).edit().putBoolean("software", true).apply();
+                    context.getSharedPreferences("video", 0).edit().putBoolean("fallback2", true).apply();
                     return "the graphics driver stopped. tap play to try software rendering";
                 }
             }
@@ -49,12 +49,26 @@ final class runtime {
         if (!ok) throw new IOException("could not unpack " + name);
     }
 
-    private static String environment(Context context, File root, JSONObject graphics) throws Exception {
-        String gpu = (String)call(type("core.GPUHelper"), "glGetRenderer", new Class[]{Context.class}, context);
-        boolean fallback = gpu.contains("Mali-G57") || context.getSharedPreferences("video", 0).getBoolean("software", false);
+    private static String queue(Context context) throws Exception {
+        File dir = new File(context.getFilesDir(), "vulkan");
+        Files.createDirectories(dir.toPath());
+        File library = new File(dir, "queue.so");
+        try (java.io.InputStream data = context.getAssets().open("queue.so")) {
+            Files.copy(data, library.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+        JSONObject layer = new JSONObject().put("name", "VK_LAYER_CV_queue").put("type", "GLOBAL")
+            .put("library_path", library.getAbsolutePath()).put("api_version", "1.1.0")
+            .put("implementation_version", "1").put("description", "synchronized presentation");
+        JSONObject manifest = new JSONObject().put("file_format_version", "1.0.0").put("layer", layer);
+        Files.write(new File(dir, "queue.json").toPath(), manifest.toString().getBytes("UTF-8"));
+        return " VK_LAYER_PATH=" + dir + " VK_INSTANCE_LAYERS=VK_LAYER_CV_queue";
+    }
+
+    private static String environment(Context context, File root, JSONObject graphics, boolean mali) throws Exception {
+        boolean fallback = context.getSharedPreferences("video", 0).getBoolean("fallback2", false);
         String env = "WINEESYNC=1 DXVK_FRAME_RATE=60 DXVK_STATE_CACHE=0 DXVK_LOG_LEVEL=error"
             + " DXVK_LOG_PATH=Z:\\home\\xuser\\.cache";
-        if (!graphics.optBoolean("software", fallback)) return env;
+        if (!graphics.optBoolean("software", fallback)) return mali ? env + queue(context) : env;
         File dir = new File(context.getFilesDir(), "renderer-2");
         if (!dir.isDirectory()) {
             File stage = new File(context.getFilesDir(), "renderer-partial");
@@ -119,16 +133,19 @@ final class runtime {
 
         File config = new File(files, "graphics.json");
         JSONObject graphics = read(config);
+        String gpu = (String)call(type("core.GPUHelper"), "glGetRenderer", new Class[]{Context.class}, context);
+        boolean mali = gpu.contains("Mali-G57");
+        String options = mali ? "vkMaxVersion=1.1,asyncPipelineCreation=false,resourceMemoryType=0,presentMode=2,framerate=60|" : "";
         File path = new File(root, "home/xuser-1/.container");
         JSONObject profile = read(path);
         profile.put("id", 1).put("name", "Chuzzle 2").put("drives", "D:" + media.getAbsolutePath());
-        profile.put("screenSize", graphics.optString("size", "800x450"));
+        profile.put("screenSize", graphics.optString("size", mali ? "640x360" : "800x450"));
         profile.put("box64Preset", graphics.optString("cpu", "PERFORMANCE"));
         profile.put("graphicsDriver", graphics.optString("driver", "vortek,gladio"));
         profile.put("dxwrapper", graphics.optString("wrapper", "dxvk"));
         profile.put("dxwrapperConfig", graphics.optString("dx", ""));
-        profile.put("graphicsDriverConfig", graphics.optString("options", ""));
-        profile.put("envVars", graphics.optString("environment", environment(context, root, graphics)));
+        profile.put("graphicsDriverConfig", graphics.optString("options", options));
+        profile.put("envVars", graphics.optString("environment", environment(context, root, graphics, mali)));
         profile.put("audioDriver", "alsa").put("hudMode", 0).put("startupSelection", 1);
         profile.put("desktopTheme", "LIGHT,IMAGE,#0277bd");
         profile.put("wincomponents", "direct3d=0,directsound=0,directmusic=0,directshow=0,directplay=0,"
