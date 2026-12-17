@@ -32,13 +32,45 @@ final class runtime {
         try (java.io.BufferedReader lines = Files.newBufferedReader(log.toPath())) {
             String line;
             while ((line = lines.readLine()) != null) {
-                if (line.contains("VK_ERROR_DEVICE_LOST")) return "the graphics driver stopped responding";
+                if (line.contains("VK_ERROR_DEVICE_LOST")) {
+                    context.getSharedPreferences("video", 0).edit().putBoolean("software", true).apply();
+                    return "the graphics driver stopped. tap play to try software rendering";
+                }
             }
         } catch (IOException error) {
             android.util.Log.w("Chuzzle", "could not read graphics log", error);
         }
         return null;
     }
+
+    private static void unpack(Context context, String name, File target) throws Exception {
+        Files.createDirectories(target.toPath());
+        Class<?> format = type("core.TarCompressorUtils$Type");
+        boolean ok = (boolean)call(type("core.TarCompressorUtils"), "extract",
+            new Class[]{format, Context.class, String.class, File.class},
+            format.getField("ZSTD").get(null), context, name, target);
+        if (!ok) throw new IOException("could not unpack " + name);
+    }
+
+    private static String environment(Context context, File root, JSONObject graphics) throws Exception {
+        String gpu = (String)call(type("core.GPUHelper"), "glGetRenderer", new Class[]{Context.class}, context);
+        boolean fallback = gpu.contains("Mali-G57") || context.getSharedPreferences("video", 0).getBoolean("software", false);
+        String env = "WINEESYNC=1 DXVK_FRAME_RATE=30 DXVK_STATE_CACHE=0 DXVK_LOG_LEVEL=error"
+            + " DXVK_LOG_PATH=Z:\\home\\xuser\\.cache";
+        if (!graphics.optBoolean("software", fallback)) return env;
+        File dir = new File(context.getFilesDir(), "renderer-1");
+        if (!dir.isDirectory()) {
+            File stage = new File(context.getFilesDir(), "renderer-partial");
+            unpack(context, "renderer.tzst", stage);
+            Files.move(stage.toPath(), dir.toPath());
+        }
+        return env + " LD_LIBRARY_PATH=" + root + "/usr/lib:" + dir
+            + " VK_DRIVER_FILES=" + dir + "/lvp.json VK_ICD_FILENAMES=" + dir + "/lvp.json"
+            + " LD_PRELOAD=" + dir + "/regions.so MESA_VK_WSI_DEBUG=noshm"
+            + " LP_NUM_THREADS=3 MESA_SHADER_CACHE_DISABLE=true";
+    }
+
+    /*//////////////////////////////////////////////////////////////////////*/
 
     static synchronized Intent prepare(Context context, File media) throws Exception {
         for (String[] alias : new String[][]{{"fs", "files"}, {"ca", "cache"}, {"stor", "storage"}}) {
@@ -48,12 +80,7 @@ final class runtime {
         Object fs = call(type("xenvironment.RootFS"), "find", new Class[]{Context.class}, context);
         File root = (File)call(fs, "getRootDir", none);
         if (!(boolean)call(fs, "isValid", none)) {
-            Files.createDirectories(root.toPath());
-            Class<?> format = type("core.TarCompressorUtils$Type");
-            boolean ok = (boolean)call(type("core.TarCompressorUtils"), "extract",
-                new Class[]{format, Context.class, String.class, File.class},
-                format.getField("ZSTD").get(null), context, "rootfs.tzst", root);
-            if (!ok) throw new IOException("could not unpack runtime");
+            unpack(context, "rootfs.tzst", root);
             call(fs, "createRFSVersionFile", new Class[]{int.class}, 24);
         }
         Object manager = type("container.ContainerManager").getConstructor(Context.class).newInstance(context);
@@ -71,8 +98,7 @@ final class runtime {
         call(profile, "setGraphicsDriver", string, graphics.optString("driver", "vortek,gladio"));
         call(profile, "setDXWrapper", string, graphics.optString("wrapper", "dxvk"));
         call(profile, "setDXWrapperConfig", string, graphics.optString("dx", ""));
-        call(profile, "setEnvVars", string, graphics.optString("environment",
-            "WINEESYNC=1 DXVK_FRAME_RATE=30 DXVK_STATE_CACHE=0 DXVK_LOG_LEVEL=error DXVK_LOG_PATH=Z:\\home\\xuser\\.cache"));
+        call(profile, "setEnvVars", string, graphics.optString("environment", environment(context, root, graphics)));
         call(profile, "setGraphicsDriverConfig", string, graphics.optString("options", ""));
         call(profile, "saveData", none);
         File saves = new File(media, "Chuzzle2");

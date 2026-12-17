@@ -29,7 +29,9 @@ try:
     import zstandard
 except ImportError:
     run(sys.executable, "-m", "pip", "install", "--target", out / "python", "zstandard==0.23.0")
-from tools import runtime
+from tools import runtime, renderer
+
+software = renderer.build(out)
 
 run("javac", "-source", "8", "-target", "8", "-classpath", jar, "-d", classes, *Path("src").rglob("*.java"))
 run(tools / "d8.bat", "--lib", jar, "--min-api", 26, "--output", out, *classes.rglob("*.class"))
@@ -39,6 +41,7 @@ if not base.exists() or any(p.stat().st_mtime > base.stat().st_mtime for p in
     runtime.package(base)
 shutil.copyfile(base, out / "combined.apk")
 with zipfile.ZipFile(out / "combined.apk", "a", compression=zipfile.ZIP_DEFLATED) as package:
+    package.write(software, "assets/renderer.tzst", compress_type=zipfile.ZIP_STORED)
     package.write(out / "classes.dex", "classes2.dex")
     for asset in Path("importer").rglob("*"):
         if asset.is_file():
