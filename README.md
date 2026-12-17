@@ -1,9 +1,8 @@
 <p align="center">
-<img src="importer/assets/images/title.png" alt="Chuzzle 2">
+<img src="logo.webp" alt="PChuzzle 2">
 </p>
-<h1 align="center">PChuzzle 2!</h1>
 
-a shim of the windows version of chuzzle 2 for android (arm64)! select `Chuzzle2.exe` or the `SetupChuzzle2.exe` installer from the [bmt micro](http://www.raptisoft.com/buychuzzle2) version. the steam version contains drm so it's unfortunately not supported for now.<br>
+a shim of the windows version of chuzzle 2 for android (arm64)! select the folder with `Chuzzle2.exe` or the `SetupChuzzle2.exe` installer from the [bmt micro](http://www.raptisoft.com/buychuzzle2) version. the steam version contains drm so it's unfortunately not supported for now.<br>
 <br>
 before uninstalling the shim, make sure to back up `/Android/media/com.cv.Chuzzle2/Chuzzle2/` to keep your save file!
 
