@@ -1,7 +1,6 @@
 from pathlib import Path
 import hashlib
 import os
-
 import subprocess
 import sys
 import tarfile
@@ -32,6 +31,16 @@ def compiler():
     os.environ["ZIG_LOCAL_CACHE_DIR"] = str(out / "local")
     return zig
 
+def insert(checkout, name, anchor, body):
+    path = checkout / "blink" / name
+    original = subprocess.check_output(["git", "show", "HEAD:blink/" + name], cwd=checkout).decode()
+    if original.count(anchor) != 1:
+        raise ValueError("Unexpected source layout in " + name)
+    patched = original.replace(anchor, anchor + body)
+    if path.read_text(encoding="utf-8") not in (original, patched):
+        raise ValueError("Local changes to " + name)
+    path.write_text(patched, encoding="utf-8")
+
 def interpreter(zig):
     checkout = out / "blink"
     if not (checkout / ".git").exists():
@@ -48,6 +57,35 @@ def interpreter(zig):
     if modrm.read_bytes().replace(b"\r\n", b"\n") not in (header, fixed):
         raise ValueError("Local changes to modrm.h")
     modrm.write_bytes(fixed)
+    insert(checkout, "machine.c", "static void OpIret(P) {", """
+  if (Mode(rde) == XED_MODE_LONG && Rexw(rde) && !m->metal) {
+    u64 ip = Pop(A, 0);
+    u16 cs = Pop(A, 0);
+    u64 flags = Pop(A, 0);
+    u64 sp = Pop(A, 0);
+    u16 ss = Pop(A, 0);
+    if (!cs && m->cs.sel == USER_CS_LINUX && ss == USER_DS_LINUX) cs = m->cs.sel;
+    if (cs != m->cs.sel || ss != m->ss.sel || (cs & 3) != 3 ||
+        ip >= (1ull << 47) || sp >= (1ull << 47)) {
+      OpUdImpl(m);
+    }
+    ImportFlags(m, (m->flags & ~0x250dd5u) | (flags & 0x250dd5u));
+    Put64(m->sp, sp);
+    m->ip = ip;
+    return;
+  }""")
+    insert(checkout, "metal.c", "static relegated void SetSegment(P, unsigned sr, u16 sel, bool jumping) {", """
+  if (!m->metal && Mode(rde) == XED_MODE_LONG && (sr == SREG_DS || sr == SREG_ES) &&
+      (sel == USER_DS_LINUX || sel == 0)) {
+    m->seg[sr].sel = sel;
+    m->seg[sr].base = 0;
+    return;
+  }""")
+    insert(checkout, "signal.c", "  Write64(sf.uc.rip, m->ip);", """
+  Write16(sf.uc.cs, m->cs.sel);
+  Write16(sf.uc.ss, m->ss.sel);
+  Write16(sf.uc.fs, m->fs.sel);
+  Write16(sf.uc.gs, m->gs.sel);""")
     features = """
     FORK SYNC DUP3 PIPE2 WAIT4 PREADV MKFIFO WCWIDTH SYSINFO FEXECVE SCHED_H
     MEMCCPY SEEKDIR MKFIFOAT REALPATH SETREUID FDATASYNC STRCHRNUL VASPRINTF
@@ -107,17 +145,25 @@ def libraries(apk):
             with tarfile.open(fileobj=reader, mode="r|", bufsize=1048576) as root:
                 for item in root:
                     name = item.name.removeprefix("./")
-                    if not item.isfile() or name not in (
-                        "opt/wine/bin/wine", "opt/wine/bin/wineserver",
-                        "opt/wine/lib/wine/x86_64-unix/ntdll.so", "opt/wine/lib/wine/x86_64-unix/wine",
-                        "opt/wine/lib/wine/x86_64-unix/wine-preloader", "opt/wine/lib/wine/x86_64-windows/ntdll.dll",
-                        "usr/lib/x86_64-linux-gnu/libgcc_s.so.1"):
+                    if not item.isfile() or ".." in Path(name).parts:
                         continue
+                    if not name.startswith(("opt/wine/bin/", "opt/wine/share/wine/",
+                                            "opt/wine/lib/wine/x86_64-unix/", "opt/wine/lib/wine/x86_64-windows/")):
+                        if name != "usr/lib/x86_64-linux-gnu/libgcc_s.so.1":
+                            continue
                     data = root.extractfile(item).read()
                     data = data.replace(b"/data/data/com.cv.Chuzzle2/fs/rootfs", b"/data/data/com.cv.runtime.check/root")
                     apk.writestr("assets/" + name, data)
 
 ##########################################################################
+
+    with (repo / "build/compact/container_pattern.tzst").open("rb") as stream:
+        with zstandard.ZstdDecompressor().stream_reader(stream) as reader:
+            with tarfile.open(fileobj=reader, mode="r|") as root:
+                for item in root:
+                    name = item.name.removeprefix("./")
+                    if name in (".wine/system.reg", ".wine/user.reg", ".wine/userdef.reg"):
+                        apk.writestr("assets/" + name, root.extractfile(item).read())
 
 def package():
     run(tools / "aapt2.exe", "link", "-I", sdk / "platforms/android-36/android.jar",
