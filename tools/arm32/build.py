@@ -31,12 +31,16 @@ def compiler():
     os.environ["ZIG_LOCAL_CACHE_DIR"] = str(out / "local")
     return zig
 
-def insert(checkout, name, anchor, body):
+def insert(checkout, name, anchor, body, *edits):
     path = checkout / "blink" / name
     original = subprocess.check_output(["git", "show", "HEAD:blink/" + name], cwd=checkout).decode()
     if original.count(anchor) != 1:
         raise ValueError("Unexpected source layout in " + name)
     patched = original.replace(anchor, anchor + body)
+    for before, after in edits:
+        if patched.count(before) != 1:
+            raise ValueError("Unexpected source layout in " + name)
+        patched = patched.replace(before, after)
     if path.read_text(encoding="utf-8") not in (original, patched):
         raise ValueError("Local changes to " + name)
     path.write_text(patched, encoding="utf-8")
@@ -66,6 +70,19 @@ def interpreter(zig):
       addr = m->system->brk;
       want = m->system->brkcur ? m->system->brkcur : addr;
     }""")
+    insert(checkout, "memorymalloc.c", "  for (result = virt, end = virt + size;;) {", """
+    u8 *batch = 0;""", (
+        "            mug = (u8 *)AllocateBig(mugsize, sysprot, mugflags, fd, mugoff);",
+        """            if (pagesize == 4096 && !mugskew && !batch) {
+              size_t bytes = MIN(end - virt, (512 - ti) * 4096);
+              batch = (u8 *)AllocateBig(bytes, sysprot, mugflags, fd, mugoff);
+            }
+            if (batch) {
+              mug = batch;
+              batch += 4096;
+            } else {
+              mug = (u8 *)AllocateBig(mugsize, sysprot, mugflags, fd, mugoff);
+            }"""))
     insert(checkout, "machine.c", "static void OpIret(P) {", """
   if (Mode(rde) == XED_MODE_LONG && Rexw(rde) && !m->metal) {
     u64 ip = Pop(A, 0);
