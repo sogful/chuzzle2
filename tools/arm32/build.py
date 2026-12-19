@@ -86,6 +86,10 @@ def interpreter(zig):
   Write16(sf.uc.ss, m->ss.sel);
   Write16(sf.uc.fs, m->fs.sel);
   Write16(sf.uc.gs, m->gs.sel);""")
+    insert(checkout, "xlat.c", "      dst_un->sun_path[n] = 0;", """
+      if (!strcmp(dst_un->sun_path, "/tmp/.X11-unix/X0")) {
+        strcpy(dst_un->sun_path, "/data/data/com.cv.runtime.check/assets/tmp/.X11-unix/X0");
+      }""")
     features = """
     FORK SYNC DUP3 PIPE2 WAIT4 PREADV MKFIFO WCWIDTH SYSINFO FEXECVE SCHED_H
     MEMCCPY SEEKDIR MKFIFOAT REALPATH SETREUID FDATASYNC STRCHRNUL VASPRINTF
@@ -165,14 +169,44 @@ def libraries(apk):
                     if name in (".wine/system.reg", ".wine/user.reg", ".wine/userdef.reg"):
                         apk.writestr("assets/" + name, root.extractfile(item).read())
 
+def display(apk):
+    import xlibs
+    source = out / "Winlator_7.1.apk"
+    if not source.exists():
+        url = "https://github.com/brunodev85/winlator/releases/download/v7.1.0/Winlator_7.1.apk"
+        urllib.request.urlretrieve(url, source)
+    with source.open("rb") as stream:
+        checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+    if checksum != "1ad83d81f625be6c60d3e18f9127af2e08728e800f6c399282e1c97d547ac0f1":
+        raise ValueError("Unexpected X server package")
+    apk.write(src / "Winlator.LICENSE", "assets/licenses/winlator")
+    with zipfile.ZipFile(source) as archive:
+        for name in ("classes.dex", "lib/armeabi-v7a/libwinlator.so", "lib/armeabi-v7a/libopenxr_loader.so"):
+            apk.writestr(name, archive.read(name))
+        for name in archive.namelist():
+            if name.startswith("res/"):
+                apk.writestr(name, archive.read(name))
+        apk.writestr("resources.arsc", archive.read("resources.arsc"), compress_type=zipfile.ZIP_STORED)
+    jar = sdk / "platforms/android-36/android.jar"
+    run("javac", "--release", 8, "-classpath", jar, "-d", out, src / "screen.java")
+    run(tools / "d8.bat", "--min-api", 26, "--lib", jar, "--output", out, out / "com/cv/runtime/check/screen.class")
+    apk.write(out / "classes.dex", "classes2.dex")
+    for file in xlibs.stage().iterdir():
+        apk.write(file, "assets/usr/lib/x86_64-linux-gnu/" + file.name)
+    for file in xlibs.licenses.iterdir():
+        apk.write(file, "assets/licenses/" + file.name)
+
 def package():
     run(tools / "aapt2.exe", "link", "-I", sdk / "platforms/android-36/android.jar",
-        "--manifest", src / "AndroidManifest.xml", "-o", "base.apk")
-    with zipfile.ZipFile(out / "base.apk", "a", compression=zipfile.ZIP_DEFLATED) as apk:
+        "--manifest", src / "AndroidManifest.xml", "-o", "manifest.apk")
+    with zipfile.ZipFile(out / "base.apk", "w", compression=zipfile.ZIP_DEFLATED) as apk:
+        with zipfile.ZipFile(out / "manifest.apk") as manifest:
+            apk.writestr("AndroidManifest.xml", manifest.read("AndroidManifest.xml"))
         apk.write(out / "blink-arm", "lib/armeabi-v7a/libguest.so")
         apk.write(out / "blink/LICENSE", "assets/licenses/blink")
         apk.write(out / "memory", "assets/memory")
         libraries(apk)
+        display(apk)
     run(tools / "zipalign.exe", "-f", 4, "base.apk", "aligned.apk")
     if not (out / "debug.jks").exists():
         run("keytool", "-genkeypair", "-keystore", "debug.jks", "-alias", "test", "-keyalg", "RSA",
