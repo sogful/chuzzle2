@@ -110,17 +110,18 @@ public final class importer {
         return hex(hash);
     }
 
-    static void sky(android.content.Context context, File media) throws IOException {
+    static void sky(android.content.Context context, File media, boolean mali) throws IOException {
         File file = new File(media, "game/shaders/starrynight.shader");
-        if (!file.isFile() || file.length() != 3746) return;
-        MessageDigest hash = sha256();
+        if (!file.isFile() || file.length() > 4096) return;
         byte[] original = Files.readAllBytes(file.toPath());
-        hash.update(original);
-        if (!matches(hash, "f1d264d6ddf40ea17d0549ae497a1b602abd41c85edd07e11e201072bf52099e")) return;
-        File backup = new File(context.getFilesDir(), "starrynight.original");
-        Files.write(backup.toPath(), original);
+        String current = digest(original);
+        if (current.equals("f1d264d6ddf40ea17d0549ae497a1b602abd41c85edd07e11e201072bf52099e")) {
+            Files.write(new File(context.getFilesDir(), "starrynight.original").toPath(), original);
+        } else if (!mali || !current.equals("da32ac033b67cff04a72db841171b331c1dcff8333472df2c969e541812429a2")) {
+            return;
+        }
         File stage = new File(file.getParentFile(), ".sky.tmp");
-        try (InputStream data = context.getAssets().open("sky.shader")) {
+        try (InputStream data = context.getAssets().open(mali ? "stars.shader" : "sky.shader")) {
             Files.copy(data, stage.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         }
         Files.move(stage.toPath(), file.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
@@ -133,10 +134,6 @@ public final class importer {
         } catch (NoSuchAlgorithmException error) {
             throw new AssertionError(error);
         }
-    }
-
-    private static boolean matches(MessageDigest hash, String expected) {
-        return expected.equals(hex(hash));
     }
 
     private static String hex(MessageDigest hash) {

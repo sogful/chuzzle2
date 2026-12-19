@@ -41,7 +41,8 @@ if not base.exists() or any(p.stat().st_mtime > base.stat().st_mtime for p in
 compact.package(base, out / "combined.apk", runtime.folder)
 with zipfile.ZipFile(out / "combined.apk", "a", compression=zipfile.ZIP_DEFLATED) as package:
     package.writestr("assets/queue.so", renderer.compile_library(out, "queue"))
-    package.write("src/sky.shader", "assets/sky.shader")
+    for shader in Path("src").glob("*.shader"):
+        package.write(shader, "assets/" + shader.name)
     package.write(software, "assets/renderer.tzst", compress_type=zipfile.ZIP_STORED)
     package.write(out / "classes.dex", "classes2.dex")
     for asset in Path("importer").rglob("*"):

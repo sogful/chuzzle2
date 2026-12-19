@@ -66,7 +66,7 @@ final class runtime {
 
     private static String environment(Context context, File root, JSONObject graphics, boolean mali) throws Exception {
         boolean fallback = context.getSharedPreferences("video", 0).getBoolean("fallback2", false);
-        String env = "WINEESYNC=1 DXVK_FRAME_RATE=60 DXVK_STATE_CACHE=0 DXVK_LOG_LEVEL=error"
+        String env = "WINEESYNC=1 DXVK_FRAME_RATE=60 DXVK_STATE_CACHE=" + (mali ? "1" : "0") + " DXVK_LOG_LEVEL=error"
             + " DXVK_LOG_PATH=Z:\\home\\xuser\\.cache";
         if (!graphics.optBoolean("software", fallback)) return mali ? env + queue(context) : env;
         File dir = new File(context.getFilesDir(), "renderer-2");
@@ -143,7 +143,7 @@ final class runtime {
         // boolean portrait = importer.settings(context, media, vertical);
         // if (portrait) size = "648x1436";
         importer.settings(context, media);
-        importer.sky(context, media);
+        importer.sky(context, media, mali);
         display.configure(new File(media, "Chuzzle2"), size);
         profile.put("screenSize", size);
         profile.put("box64Preset", graphics.optString("cpu", "PERFORMANCE"));
