@@ -57,6 +57,15 @@ def interpreter(zig):
     if modrm.read_bytes().replace(b"\r\n", b"\n") not in (header, fixed):
         raise ValueError("Local changes to modrm.h")
     modrm.write_bytes(fixed)
+    insert(checkout, "map.c", "  FLAG_stacktop = ScaleAddress(kStackTop);", """
+  FLAG_automapstart = kAutomapStart;
+  FLAG_automapend = kAutomapEnd;""")
+    insert(checkout, "syscall.c", "  addr = ROUNDUP(addr, pagesize);\n  if (addr >= kNullSize) {", """
+    if (addr > m->system->brk &&
+        FindVirtual(m->system, m->system->brk, addr - m->system->brk) != m->system->brk) {
+      addr = m->system->brk;
+      want = m->system->brkcur ? m->system->brkcur : addr;
+    }""")
     insert(checkout, "machine.c", "static void OpIret(P) {", """
   if (Mode(rde) == XED_MODE_LONG && Rexw(rde) && !m->metal) {
     u64 ip = Pop(A, 0);
