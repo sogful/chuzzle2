@@ -14,10 +14,36 @@ extern int strcmp(const char *, const char *);
 static lookup getinstance, getdevice;
 static handle instance;
 static int (*submit)(handle, unsigned, handle, handle), (*idle)(handle);
+static int (*present)(handle, handle);
+static _Atomic(handle) primary;
+static unsigned warmup, pending, frames;
+
+static int drain(handle queue) {
+    pending = 0;
+    frames = 0;
+    return idle(queue);
+}
+
 static int waitsubmit(handle queue, unsigned count, handle data, handle fence) {
     int result = submit(queue, count, data, fence);
-    if (!result) result = idle(queue);
-    return result;
+    if (result) return result;
+    if (queue != primary || warmup) return idle(queue);
+    if (++pending >= 12) return drain(queue);
+    return 0;
+}
+
+static int waitpresent(handle queue, handle data) {
+    handle empty = 0;
+    if (!primary) __c11_atomic_compare_exchange_strong(&primary, &empty, queue, __ATOMIC_RELAXED, __ATOMIC_RELAXED);
+    if (queue == primary) {
+        if (warmup) {
+            warmup--;
+        } else if (pending && ++frames == 2) {
+            int result = drain(queue);
+            if (result) return result;
+        }
+    }
+    return present(queue, data);
 }
 
 /*//////////////////////////////////////////////////////////////////////*/
@@ -53,6 +79,11 @@ static int createdevice(handle physical, chain *item, handle allocator, handle *
     if (!result) {
         submit = getdevice(*device, "vkQueueSubmit");
         idle = getdevice(*device, "vkQueueWaitIdle");
+        present = getdevice(*device, "vkQueuePresentKHR");
+        primary = 0;
+        // keep startup and swapchain setup serialized on Mali
+        warmup = 50;
+        pending = frames = 0;
     }
     return result;
 }
@@ -61,6 +92,7 @@ static int createdevice(handle physical, chain *item, handle allocator, handle *
 
 handle vkGetDeviceProcAddr(handle device, const char *name) {
     if (!strcmp(name, "vkQueueSubmit")) return waitsubmit;
+    if (!strcmp(name, "vkQueuePresentKHR") && present) return waitpresent;
     if (!strcmp(name, "vkGetDeviceProcAddr")) return vkGetDeviceProcAddr;
     return getdevice ? getdevice(device, name) : 0;
 }
@@ -71,5 +103,6 @@ handle vkGetInstanceProcAddr(handle current, const char *name) {
     if (!strcmp(name, "vkGetInstanceProcAddr")) return vkGetInstanceProcAddr;
     if (!strcmp(name, "vkGetDeviceProcAddr")) return vkGetDeviceProcAddr;
     if (!strcmp(name, "vkQueueSubmit")) return waitsubmit;
+    if (!strcmp(name, "vkQueuePresentKHR") && present) return waitpresent;
     return getinstance ? getinstance(current, name) : 0;
 }
