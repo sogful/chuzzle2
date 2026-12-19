@@ -2,12 +2,14 @@ from check import adb, inside, package
 import sys
 import time
 
-if len(sys.argv) != 2:
-    sys.exit("Supply the Android device serial after running check.py")
+if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != "--frame"):
+    sys.exit("Supply the Android device serial after running check.py and optionally --frame")
 
-inside("mkdir -p assets/game")
-adb("shell", "cd /sdcard/Android/media/com.cv.Chuzzle2/game && "
-    "tar -cf - . | run-as " + package + " tar -xf - -C assets/game")
+frame = len(sys.argv) == 3
+if not frame:
+    inside("mkdir -p assets/game")
+    adb("shell", "cd /sdcard/Android/media/com.cv.Chuzzle2/game && "
+        "tar -cf - . | run-as " + package + " tar -xf - -C assets/game")
 
 adb("shell", "am", "start", "-W", "-n", package + "/.screen")
 for attempt in range(30):
@@ -17,8 +19,22 @@ for attempt in range(30):
 else:
     sys.exit("The X server did not start")
 
-print(inside("""
-cd assets/.wine/drive_c/windows/system32
+environment = """
+cd assets
+export DISPLAY=:0 HOME=$PWD BLINK_OVERLAYS=$PWD: LD_LIBRARY_PATH=$PWD/swift:/usr/lib/x86_64-linux-gnu
+export VK_DRIVER_FILES=$PWD/swift/icd.json VK_ICD_FILENAMES=$PWD/swift/icd.json XDG_RUNTIME_DIR=$PWD/tmp
+"""
+
+if frame:
+    result = inside(environment + """
+chmod 700 swift/frame
+timeout -s KILL 30 ../lib/libguest.so ./swift/frame
+""")
+    print(result)
+    sys.exit(0 if "presented" in result.splitlines() else 1)
+
+print(inside(environment + """
+cd .wine/drive_c/windows/system32
 for file in *.dll; do
     upper=$(echo "${file%.dll}" | tr '[:lower:]' '[:upper:]').dll
     if [ ! -e "$upper" ]; then
@@ -28,10 +44,9 @@ done
 cd ../../../..
 export DISPLAY=:0 FONTCONFIG_FILE=$PWD/fonts.conf
 echo "<fontconfig><dir>$PWD/opt/wine/share/wine/fonts</dir><cachedir>$PWD/tmp</cachedir></fontconfig>" >fonts.conf
-export HOME=$PWD BLINK_OVERLAYS=$PWD: LD_LIBRARY_PATH=/usr/lib/x86_64-linux-gnu
 export WINEDLLPATH=$PWD/opt/wine/lib/wine WINEPREFIX=$PWD/.wine TMPDIR=$PWD/tmp
 export WINESERVER=$PWD/opt/wine/bin/wineserver WINELOADER=$PWD/opt/wine/bin/wine
-export WINEDLLOVERRIDES='wineboot.exe,services.exe=d' WINEDEBUG=+x11drv,+winediag
+export WINEDLLOVERRIDES='wineboot.exe,services.exe=d;dxgi,d3d11=b' WINE_D3D_CONFIG=renderer=vulkan WINEDEBUG=+x11drv,+winediag
 runner=$PWD/../lib/libguest.so
 $runner /opt/wine/bin/wineserver -f </dev/null >server.log 2>&1 &
 server=$!

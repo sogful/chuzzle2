@@ -141,7 +141,11 @@ def libraries(apk):
             if name == "ld-linux-x86-64.so.2":
                 apk.writestr("assets/lib64/" + name, deb.extractfile(item).read())
             elif name in ("libc.so.6", "libm.so.6", "libdl.so.2", "libpthread.so.0", "librt.so.1"):
-                apk.writestr("assets/usr/lib/x86_64-linux-gnu/" + name, deb.extractfile(item).read())
+                library = deb.extractfile(item).read()
+                apk.writestr("assets/usr/lib/x86_64-linux-gnu/" + name, library)
+                if name == "libc.so.6":
+                    import graphics
+                    graphics.package(apk, library)
             elif item.name.endswith("/libc6/copyright"):
                 apk.writestr("assets/licenses/libc", deb.extractfile(item).read())
     with (repo / "build/compact/rootfs.tzst").open("rb") as stream:
@@ -205,8 +209,8 @@ def package():
         apk.write(out / "blink-arm", "lib/armeabi-v7a/libguest.so")
         apk.write(out / "blink/LICENSE", "assets/licenses/blink")
         apk.write(out / "memory", "assets/memory")
-        libraries(apk)
         display(apk)
+        libraries(apk)
     run(tools / "zipalign.exe", "-f", 4, "base.apk", "aligned.apk")
     if not (out / "debug.jks").exists():
         run("keytool", "-genkeypair", "-keystore", "debug.jks", "-alias", "test", "-keyalg", "RSA",

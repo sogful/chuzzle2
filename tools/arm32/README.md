@@ -12,3 +12,7 @@ the second command installs com.cv.runtime.check on an ARM32-capable Android dev
 the interpreter runs without a JIT. its experimental Wine compatibility changes cover unaligned vector operands, flat data segments and same-privilege returns. the console check disables startup services. it does not test graphics, audio or gameplay.
 
 after the console check, run `python tools/arm32/launch.py DEVICE_SERIAL` to diagnose startup. this copies the imported game directory into the test package without copying the save directory. it prints the guest exit status and selected log lines. inspect assets/game.log inside the test package for details. the diagnostic display uses the X server from [Winlator 7.1](https://github.com/brunodev85/winlator/releases/tag/v7.1.0). it requires an unlocked phone. the display can show X11 windows, but full game rendering is unverified.
+
+the graphics check requires clang and ld.lld on the build machine. after the console check, run `python tools/arm32/launch.py DEVICE_SERIAL --frame` on an unlocked device. it displays a green rectangle for five seconds through SwiftShader, Vulkan and X11. check the screen and look for `presented` in the output. this check runs without copying game files.
+
+the game startup test uses Wine's Vulkan renderer. SwiftShader lacks geometry shaders and tessellation, and both Wine and DXVK reject the game's requested Direct3D feature levels on this driver.
