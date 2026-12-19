@@ -59,7 +59,7 @@ if frame:
     result = inside(environment + """
 export LD_BIND_NOW=1
 chmod 700 vulkan/frame
-timeout -s KILL 90 ../lib/libguest.so ./vulkan/frame
+timeout -s KILL 120 ../lib/libguest.so ./vulkan/frame
 """)
     print(result)
     sys.exit(0 if "presented" in result.splitlines() else 1)
@@ -78,7 +78,8 @@ export DISPLAY=:0 FONTCONFIG_FILE=$PWD/fonts.conf
 echo "<fontconfig><dir>$PWD/opt/wine/share/wine/fonts</dir><cachedir>$PWD/tmp</cachedir></fontconfig>" >fonts.conf
 export WINEDLLPATH=$PWD/opt/wine/lib/wine WINEPREFIX=$PWD/.wine TMPDIR=$PWD/tmp
 export WINESERVER=$PWD/opt/wine/bin/wineserver WINELOADER=$PWD/opt/wine/bin/wine
-export WINEDLLOVERRIDES="wineboot.exe,services.exe=d;dxgi,d3d11=$backend" WINE_D3D_CONFIG=renderer=vulkan WINEDEBUG=+x11drv,+winediag
+export WINEDLLOVERRIDES="wineboot.exe,services.exe=d;dxgi,d3d11=$backend" WINEDEBUG=+x11drv,+winediag
+if [ "$backend" = b ]; then export WINE_D3D_CONFIG=renderer=vulkan; fi
 runner=$PWD/../lib/libguest.so
 $runner /opt/wine/bin/wineserver -f </dev/null >server.log 2>&1 &
 server=$!

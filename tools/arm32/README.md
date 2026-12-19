@@ -13,7 +13,7 @@ the interpreter runs without a JIT. its experimental Wine compatibility changes 
 
 after the console check, run `python tools/arm32/launch.py DEVICE_SERIAL` to diagnose startup. this copies the imported game directory into the test package without copying the save directory. it prints the guest exit status and selected log lines. inspect assets/game.log inside the test package for details. the diagnostic display uses the X server from [Winlator 7.1](https://github.com/brunodev85/winlator/releases/tag/v7.1.0). it requires an unlocked phone. the display can show X11 windows, but full game rendering is unverified.
 
-the graphics check requires clang and ld.lld on the build machine. after the console check, run `python tools/arm32/launch.py DEVICE_SERIAL --frame` on an unlocked device. it displays a green rectangle for five seconds through SwiftShader, Vulkan and X11. check the screen and look for `presented` in the output. this check runs without copying game files.
+the graphics check requires clang and ld.lld on the build machine. after the console check, run `python tools/arm32/launch.py DEVICE_SERIAL --frame` on an unlocked device. it displays a green rectangle for eighteen seconds through SwiftShader, Vulkan and X11. drag inside the rectangle and press back to log button and key events. look for `presented` in the output. this check runs without copying game files.
 
 the game startup test uses Wine's Vulkan renderer. SwiftShader lacks geometry shaders and tessellation, and both Wine and DXVK reject the game's requested Direct3D feature levels on this driver.
 

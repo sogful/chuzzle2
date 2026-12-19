@@ -19,7 +19,10 @@ void run(void) {
     if (!d)
         exit(5);
     Window w = XCreateSimpleWindow(d, XDefaultRootWindow(d), 160, 90, 960, 540, 0, 0, 0x103055);
+    XSelectInput(d, w, ButtonPressMask | ButtonReleaseMask | PointerMotionMask | ButtonMotionMask |
+                         KeyPressMask | KeyReleaseMask);
     XMapWindow(d, w);
+    XSetInputFocus(d, w, RevertToParent, CurrentTime);
     XSync(d, 0);
     puts("display ready");
     uint32_t n = 128;
@@ -150,7 +153,20 @@ void run(void) {
     check(vkQueueWaitIdle(queue));
     XSync(d, 0);
     puts("presented");
-    sleep(5);
+    for (int i = 0; i < 360; ++i) {
+        while (XPending(d)) {
+            XEvent event;
+            XNextEvent(d, &event);
+            if (event.type == ButtonPress || event.type == ButtonRelease)
+                printf("button %u %s %d %d\n", event.xbutton.button,
+                       event.type == ButtonPress ? "down" : "up", event.xbutton.x, event.xbutton.y);
+            if (event.type == MotionNotify && (event.xmotion.state & Button1Mask))
+                printf("drag %d %d\n", event.xmotion.x, event.xmotion.y);
+            if (event.type == KeyPress || event.type == KeyRelease)
+                printf("key %u %s\n", event.xkey.keycode, event.type == KeyPress ? "down" : "up");
+        }
+        usleep(50000);
+    }
     vkDestroyCommandPool(device, pool, NULL);
     vkDestroyFence(device, fence, NULL);
     vkDestroySwapchainKHR(device, chain, NULL);
