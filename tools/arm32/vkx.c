@@ -127,3 +127,18 @@ PFN_vkVoidFunction vkGetInstanceProcAddr(VkInstance instance, const char *name) 
             ? (PFN_vkVoidFunction)vkGetPhysicalDeviceXlibPresentationSupportKHR : NULL;
     return lookup(instance, name);
 }
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+#ifdef LAVAPIPE
+unsigned xcb_shm_query_version(xcb_connection_t *connection) {
+    return 0;
+}
+
+void *xcb_shm_query_version_reply(xcb_connection_t *connection, unsigned cookie, void **error) {
+    unsigned char *reply = calloc(1, 32);
+    if (reply) reply[0] = 1;
+    if (error) *error = NULL;
+    return reply;
+}
+#endif

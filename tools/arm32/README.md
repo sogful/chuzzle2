@@ -16,3 +16,5 @@ after the console check, run `python tools/arm32/launch.py DEVICE_SERIAL` to dia
 the graphics check requires clang and ld.lld on the build machine. after the console check, run `python tools/arm32/launch.py DEVICE_SERIAL --frame` on an unlocked device. it displays a green rectangle for five seconds through SwiftShader, Vulkan and X11. check the screen and look for `presented` in the output. this check runs without copying game files.
 
 the game startup test uses Wine's Vulkan renderer. SwiftShader lacks geometry shaders and tessellation, and both Wine and DXVK reject the game's requested Direct3D feature levels on this driver.
+
+set `$env:ARM32_LAVAPIPE = "1"` before building to test Mesa with LLVM instead. this increases the diagnostic package size and enables Direct3D 11 feature level 11.0. run `python tools/arm32/launch.py DEVICE_SERIAL --dxvk` after the console check to stage the main build's DXVK libraries in the isolated game directory. the startup check stops after 215 seconds. software rendering is experimental.

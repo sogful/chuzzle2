@@ -1,6 +1,7 @@
 import hashlib
 import io
 import json
+import os
 import subprocess
 import urllib.request
 import zipfile
@@ -47,7 +48,7 @@ def driver():
             raise ValueError("Unexpected file " + name)
     return swift
 
-def compile_guest(libs, libc):
+def compile_guest(libs, libc, mesa):
     import tarfile
     for path, checksum in headers:
         with tarfile.open(fileobj=vklibs.payload(vklibs.download(path, checksum))) as archive:
@@ -64,8 +65,9 @@ def compile_guest(libs, libc):
     if loader.count(b"libvulkan.so.1\0") != 1:
         raise ValueError("Unexpected Vulkan loader name")
     real.write_bytes(loader.replace(b"libvulkan.so.1\0", b"librealvk.so.1\0"))
+    flags = ["-DLAVAPIPE"] if mesa else []
     for name in ("vkx", "frame"):
-        subprocess.run(["clang", "--target=x86_64-linux-gnu", "-O2", "-fPIC", "-Wall", "-Werror",
+        subprocess.run(["clang", *flags, "--target=x86_64-linux-gnu", "-O2", "-fPIC", "-Wall", "-Werror",
                         "-isystem", include, "-isystem", include / "x86_64-linux-gnu",
                         "-c", src / (name + ".c"), "-o", folder / (name + ".o")], check=True)
     subprocess.run(["ld.lld.exe", "-shared", "-z", "defs", "-Bsymbolic-functions", "-soname", "libvulkan.so.1",
@@ -79,8 +81,8 @@ def compile_guest(libs, libc):
 
 def package(apk, libc):
     libs = vklibs.stage()
-    swift = driver()
-    compile_guest(libs, libc)
+    mesa = os.environ.get("ARM32_LAVAPIPE") == "1"
+    compile_guest(libs, libc, mesa)
     for _, _, _, name in vklibs.packages:
         if not name or name == "libvulkan.so.1":
             continue
@@ -89,12 +91,22 @@ def package(apk, libc):
             if b"MIT-SHM" not in data:
                 raise ValueError("Missing shared memory extension name")
             data = data.replace(b"MIT-SHM", b"NO-SHMX")
-        apk.writestr("assets/swift/" + name, data)
+        apk.writestr("assets/vulkan/" + name, data)
     for name in ("libvulkan.so.1", "librealvk.so.1", "frame"):
-        apk.write(folder / name, "assets/swift/" + name)
-    apk.write(swift / "libvk_swiftshader.so", "assets/swift/libvk_swiftshader.so")
-    apk.write(swift / "LICENSE.headless_shell", "assets/licenses/swiftshader")
+        apk.write(folder / name, "assets/vulkan/" + name)
+    if mesa:
+        backend = "libvulkan_lvp.so"
+        directory = vklibs.stage_lvp()
+        for _, _, _, name in vklibs.lavapipe:
+            apk.write(directory / name, "assets/vulkan/" + name)
+        for notice in vklibs.lvp_licenses.iterdir():
+            apk.write(notice, "assets/licenses/lavapipe/" + notice.name)
+    else:
+        backend = "libvk_swiftshader.so"
+        swift = driver()
+        apk.write(swift / backend, "assets/vulkan/" + backend)
+        apk.write(swift / "LICENSE.headless_shell", "assets/licenses/swiftshader")
     for notice in vklibs.licenses.iterdir():
         apk.write(notice, "assets/licenses/vulkan/" + notice.name)
-    icd = {"library_path": "libvk_swiftshader.so", "api_version": "1.3.0"}
-    apk.writestr("assets/swift/icd.json", json.dumps({"file_format_version": "1.0.0", "ICD": icd}))
+    icd = {"library_path": backend, "api_version": "1.3.0"}
+    apk.writestr("assets/vulkan/icd.json", json.dumps({"file_format_version": "1.0.0", "ICD": icd}))

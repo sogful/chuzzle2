@@ -7,7 +7,7 @@ package = "com.cv.runtime.check"
 apk = Path(__file__).resolve().parents[2] / "build/arm32/guest.apk"
 
 def adb(*args):
-    return subprocess.check_output(["adb", "-s", sys.argv[1], *args], timeout=110, text=True).strip()
+    return subprocess.check_output(["adb", "-s", sys.argv[1], *args], timeout=245, text=True).strip()
 
 def inside(cmd):
     return adb("shell", "run-as " + package + " sh -c " + shlex.quote("set -e\n" + cmd))
